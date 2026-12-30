@@ -328,7 +328,10 @@ async function loadMessages() {
 
 // 11. INITIALIZE
 db.auth.onAuthStateChange(() => {
-  updateAccount();
+  setTimeout(() => {
+    updateAccount();
+    loadProducts();
+  }, 0);
 });
 
 loadProducts();
