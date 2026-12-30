@@ -1,5 +1,5 @@
 /* TIGER NDUWAYEZU OFFICIAL
-   AUTHENTICATION + MARKETPLACE + PRIVATE CHAT
+   AUTHENTICATION + MARKETPLACE + PRIVATE CHAT + PROFILE
 */
 
 const db = window.supabase.createClient(
@@ -12,15 +12,18 @@ const el = id => document.getElementById(id);
 function status(id, message, error = false) {
   const node = el(id);
   if (!node) return;
-
   node.textContent = message;
   node.style.color = error ? "#ff7777" : "#d6ad45";
 }
 
-// 1. ACCOUNT CREATION
+// VARIABLES
+let allProducts = [];
+let activeConversation = null;
+let currentUserId = null;
+
+// 1. CREATE ACCOUNT
 el("signupForm")?.addEventListener("submit", async event => {
   event.preventDefault();
-
   status("signupStatus", "Création du compte...");
 
   const fullName = el("signupName").value.trim();
@@ -58,7 +61,6 @@ el("signupForm")?.addEventListener("submit", async event => {
 // 2. LOGIN
 el("loginForm")?.addEventListener("submit", async event => {
   event.preventDefault();
-
   status("loginStatus", "Connexion...");
 
   const email = el("loginEmail").value.trim();
@@ -75,7 +77,6 @@ el("loginForm")?.addEventListener("submit", async event => {
   }
 
   status("loginStatus", "Connexion réussie.");
-
   el("loginForm").reset();
 
   await updateAccount();
@@ -97,18 +98,25 @@ async function updateAccount() {
     el("userPanel").hidden = !user;
   }
 
+  if (el("accountForms")) {
+    el("accountForms").hidden = !!user;
+  }
+
   if (user) {
+    currentUserId = user.id;
+
     if (el("userEmail")) {
       el("userEmail").textContent = user.email;
     }
 
     status("adminStatus", "Compte connecté. Vérification des autorisations...");
 
+    await loadProfile(user);
     await checkRole(user.id);
     await loadConversations();
-  } else {
-    status("adminStatus", "Connectez-vous pour accéder aux fonctions autorisées.");
 
+  } else {
+    currentUserId = null;
     activeConversation = null;
 
     if (el("messageList")) {
@@ -118,10 +126,207 @@ async function updateAccount() {
     if (el("tigerConversationList")) {
       el("tigerConversationList").replaceChildren();
     }
+
+    status("adminStatus", "Connectez-vous pour accéder aux fonctions autorisées.");
   }
 }
 
-// 4. LOGOUT
+// 4. LOAD PROFILE
+async function loadProfile(user) {
+  const { data, error } = await db
+    .from("profiles")
+    .select("id,full_name,phone,avatar_url")
+    .eq("id", user.id)
+    .maybeSingle();
+
+  if (error) {
+    status("profileStatus", "Erreur profil : " + error.message, true);
+    return;
+  }
+
+  if (!data) {
+    status(
+      "profileStatus",
+      "Profil introuvable. Veuillez contacter l'administrateur.",
+      true
+    );
+    return;
+  }
+
+  const name = data.full_name || user.user_metadata?.full_name || "";
+  const phone = data.phone || user.user_metadata?.phone || "";
+
+  if (el("profileName")) el("profileName").value = name;
+  if (el("profilePhone")) el("profilePhone").value = phone;
+
+  if (el("profileDisplayName")) {
+    el("profileDisplayName").textContent = name || "Utilisateur";
+  }
+
+  if (el("profileDisplayPhone")) {
+    el("profileDisplayPhone").textContent = phone;
+  }
+
+  if (el("profileAvatar") && data.avatar_url) {
+    const avatar = el("profileAvatar");
+
+    if (avatar.tagName === "IMG") {
+      avatar.src = data.avatar_url;
+    } else {
+      avatar.style.backgroundImage = `url("${data.avatar_url}")`;
+      avatar.style.backgroundSize = "cover";
+      avatar.style.backgroundPosition = "center";
+    }
+  }
+
+  status("profileStatus", "Profil chargé.");
+}
+
+// 5. UPDATE PROFILE AND UPLOAD PHOTO
+el("profileForm")?.addEventListener("submit", async event => {
+  event.preventDefault();
+
+  status("profileStatus", "Enregistrement du profil...");
+
+  const { data: auth, error: authError } = await db.auth.getUser();
+
+  if (authError || !auth.user) {
+    status("profileStatus", "Connectez-vous pour modifier votre profil.", true);
+    return;
+  }
+
+  const user = auth.user;
+  const fullName = el("profileName").value.trim();
+  const phone = el("profilePhone").value.trim();
+
+  if (!fullName) {
+    status("profileStatus", "Veuillez saisir votre nom.", true);
+    return;
+  }
+
+  let avatarUrl = null;
+
+  // Keep the existing photo if no new photo is selected
+  const { data: oldProfile, error: profileReadError } = await db
+    .from("profiles")
+    .select("avatar_url")
+    .eq("id", user.id)
+    .maybeSingle();
+
+  if (profileReadError) {
+    status("profileStatus", profileReadError.message, true);
+    return;
+  }
+
+  avatarUrl = oldProfile?.avatar_url || null;
+
+  // Upload a new photo if selected
+  const file = el("profileImageFile")?.files?.[0];
+
+  if (file) {
+    if (!file.type.startsWith("image/")) {
+      status("profileStatus", "Choisissez un fichier image.", true);
+      return;
+    }
+
+    if (file.size > 5 * 1024 * 1024) {
+      status("profileStatus", "La photo ne doit pas dépasser 5 MB.", true);
+      return;
+    }
+
+    const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, "_");
+    const filePath = `${user.id}/${Date.now()}-${safeName}`;
+
+    status("profileStatus", "Téléchargement de la photo...");
+
+    const { error: uploadError } = await db.storage
+      .from("avatars")
+      .upload(filePath, file, {
+        upsert: true,
+        contentType: file.type
+      });
+
+    if (uploadError) {
+      status("profileStatus", "Erreur photo : " + uploadError.message, true);
+      return;
+    }
+
+    const { data: publicData } = db.storage
+      .from("avatars")
+      .getPublicUrl(filePath);
+
+    avatarUrl = publicData.publicUrl;
+  }
+
+  const { data: updatedProfile, error: updateError } = await db
+    .from("profiles")
+    .update({
+      full_name: fullName,
+      phone: phone,
+      avatar_url: avatarUrl
+    })
+    .eq("id", user.id)
+    .select()
+    .maybeSingle();
+
+  if (updateError) {
+    status("profileStatus", "Erreur : " + updateError.message, true);
+    return;
+  }
+
+  if (!updatedProfile) {
+    status(
+      "profileStatus",
+      "Profil non mis à jour. Vérifiez que votre profil existe.",
+      true
+    );
+    return;
+  }
+
+  // Update the user's account information too
+  const { error: metadataError } = await db.auth.updateUser({
+    data: {
+      full_name: fullName,
+      phone: phone
+    }
+  });
+
+  if (metadataError) {
+    status(
+      "profileStatus",
+      "Profil enregistré, mais synchronisation du compte : " + metadataError.message,
+      true
+    );
+  } else {
+    status("profileStatus", "Profil et photo enregistrés avec succès.");
+  }
+
+  if (el("profileDisplayName")) {
+    el("profileDisplayName").textContent = fullName;
+  }
+
+  if (el("profileDisplayPhone")) {
+    el("profileDisplayPhone").textContent = phone;
+  }
+
+  if (el("profileAvatar") && avatarUrl) {
+    const avatar = el("profileAvatar");
+
+    if (avatar.tagName === "IMG") {
+      avatar.src = avatarUrl;
+    } else {
+      avatar.style.backgroundImage = `url("${avatarUrl}")`;
+      avatar.style.backgroundSize = "cover";
+      avatar.style.backgroundPosition = "center";
+    }
+  }
+
+  if (el("profileImageFile")) {
+    el("profileImageFile").value = "";
+  }
+});
+
+// 6. LOGOUT
 el("logoutButton")?.addEventListener("click", async () => {
   const { error } = await db.auth.signOut();
 
@@ -136,7 +341,7 @@ el("logoutButton")?.addEventListener("click", async () => {
   status("loginStatus", "Vous êtes déconnecté.");
 });
 
-// 5. CHECK ROLE
+// 7. CHECK USER ROLE
 async function checkRole(userId) {
   const { data, error } = await db
     .from("profiles")
@@ -145,7 +350,7 @@ async function checkRole(userId) {
     .maybeSingle();
 
   if (error) {
-    status("adminStatus", "Impossible de vérifier le rôle.", true);
+    status("adminStatus", "Impossible de vérifier le rôle : " + error.message, true);
     return;
   }
 
@@ -158,9 +363,7 @@ async function checkRole(userId) {
   }
 }
 
-// 6. MARKETPLACE
-let allProducts = [];
-
+// 8. LOAD MARKETPLACE PRODUCTS
 async function loadProducts() {
   const grid = el("productGrid");
   if (!grid) return;
@@ -182,6 +385,7 @@ async function loadProducts() {
   displayProducts(allProducts);
 }
 
+// 9. DISPLAY PRODUCTS
 function displayProducts(products) {
   const grid = el("productGrid");
   if (!grid) return;
@@ -223,7 +427,7 @@ function displayProducts(products) {
   });
 }
 
-// 7. PRODUCT SEARCH
+// 10. PRODUCT SEARCH
 el("productSearch")?.addEventListener("input", event => {
   const query = event.target.value.toLowerCase().trim();
 
@@ -240,14 +444,13 @@ el("productSearch")?.addEventListener("input", event => {
   );
 });
 
-// 8. PUBLISH PRODUCT
+// 11. PUBLISH PRODUCT
 el("productForm")?.addEventListener("submit", async event => {
   event.preventDefault();
 
   status("productStatusMessage", "Publication en cours...");
 
-  const { data: auth, error: authError } =
-    await db.auth.getUser();
+  const { data: auth, error: authError } = await db.auth.getUser();
 
   if (authError || !auth.user) {
     status("productStatusMessage", "Connectez-vous avant de publier.", true);
@@ -277,16 +480,12 @@ el("productForm")?.addEventListener("submit", async event => {
   }
 
   status("productStatusMessage", "Annonce publiée avec succès.");
-
   el("productForm").reset();
+
   await loadProducts();
 });
 
-// 9. PRIVATE CHAT
-let activeConversation = null;
-let currentUserId = null;
-
-// Create conversation list automatically
+// 12. PREPARE PRIVATE CHAT
 function prepareChatInterface() {
   const chatForm = el("chatForm");
 
@@ -303,20 +502,18 @@ function prepareChatInterface() {
   chatForm.parentNode.insertBefore(list, chatForm);
 }
 
-// 10. LOAD ALL USER CONVERSATIONS
+// 13. LOAD USER CONVERSATIONS
 async function loadConversations() {
   prepareChatInterface();
 
   const list = el("tigerConversationList");
   if (!list) return;
 
-  const { data: auth, error: authError } =
-    await db.auth.getUser();
+  const { data: auth, error: authError } = await db.auth.getUser();
 
   if (authError || !auth.user) return;
 
   currentUserId = auth.user.id;
-
   list.textContent = "Chargement des conversations...";
 
   const { data: memberships, error } = await db
@@ -341,9 +538,7 @@ async function loadConversations() {
 
     const button = document.createElement("button");
     button.type = "button";
-    button.textContent =
-      "Conversation " + conversationId.substring(0, 8);
-
+    button.textContent = "Conversation " + conversationId.substring(0, 8);
     button.style.display = "block";
     button.style.width = "100%";
     button.style.marginBottom = "8px";
@@ -362,9 +557,7 @@ async function loadConversations() {
 
   if (
     activeConversation &&
-    memberships.some(item =>
-      item.conversation_id === activeConversation
-    )
+    memberships.some(item => item.conversation_id === activeConversation)
   ) {
     await loadMessages();
   } else if (!activeConversation && memberships.length === 1) {
@@ -372,7 +565,7 @@ async function loadConversations() {
   }
 }
 
-// 11. SELECT A CONVERSATION
+// 14. SELECT A CONVERSATION
 async function selectConversation(conversationId) {
   activeConversation = conversationId;
 
@@ -395,18 +588,16 @@ async function selectConversation(conversationId) {
   }
 
   status("chatStatus", "Conversation ouverte.");
-
   await loadMessages();
 }
 
-// 12. SEND MESSAGE
+// 15. SEND PRIVATE MESSAGE
 el("chatForm")?.addEventListener("submit", async event => {
   event.preventDefault();
 
   status("chatStatus", "Envoi en cours...");
 
-  const { data: auth, error: authError } =
-    await db.auth.getUser();
+  const { data: auth, error: authError } = await db.auth.getUser();
 
   if (authError || !auth.user) {
     status("chatStatus", "Connectez-vous pour envoyer un message.", true);
@@ -461,7 +652,7 @@ el("chatForm")?.addEventListener("submit", async event => {
   await loadMessages();
 });
 
-// 13. LOAD MESSAGES OF SELECTED CONVERSATION
+// 16. LOAD MESSAGES
 async function loadMessages() {
   if (!activeConversation) return;
 
@@ -502,14 +693,13 @@ async function loadMessages() {
   });
 }
 
-// 14. REFRESH CHAT WHEN PAGE IS OPEN
+// 17. REFRESH CHAT
 async function refreshChat() {
   if (!currentUserId) return;
-
   await loadConversations();
 }
 
-// 15. INITIALIZE
+// 18. INITIALIZE WEBSITE
 prepareChatInterface();
 
 db.auth.onAuthStateChange(() => {
@@ -522,5 +712,5 @@ db.auth.onAuthStateChange(() => {
 loadProducts();
 updateAccount();
 
-// Refresh conversations and messages periodically
+// Refresh conversations every 10 seconds
 setInterval(refreshChat, 10000);
