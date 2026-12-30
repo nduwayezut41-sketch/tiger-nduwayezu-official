@@ -1,5 +1,5 @@
 /* TIGER NDUWAYEZU OFFICIAL
-   AUTHENTICATION + MARKETPLACE + CHAT
+   AUTHENTICATION + MARKETPLACE + PRIVATE CHAT
 */
 
 const db = window.supabase.createClient(
@@ -12,6 +12,7 @@ const el = id => document.getElementById(id);
 function status(id, message, error = false) {
   const node = el(id);
   if (!node) return;
+
   node.textContent = message;
   node.style.color = error ? "#ff7777" : "#d6ad45";
 }
@@ -23,6 +24,7 @@ el("signupForm")?.addEventListener("submit", async event => {
   status("signupStatus", "Création du compte...");
 
   const fullName = el("signupName").value.trim();
+  const phone = el("signupPhone").value.trim();
   const email = el("signupEmail").value.trim();
   const password = el("signupPassword").value;
 
@@ -30,7 +32,10 @@ el("signupForm")?.addEventListener("submit", async event => {
     email,
     password,
     options: {
-      data: { full_name: fullName }
+      data: {
+        full_name: fullName,
+        phone: phone
+      }
     }
   });
 
@@ -47,7 +52,7 @@ el("signupForm")?.addEventListener("submit", async event => {
   );
 
   el("signupForm").reset();
-  updateAccount();
+  await updateAccount();
 });
 
 // 2. LOGIN
@@ -70,24 +75,44 @@ el("loginForm")?.addEventListener("submit", async event => {
   }
 
   status("loginStatus", "Connexion réussie.");
+
   el("loginForm").reset();
-  updateAccount();
-  loadProducts();
+
+  await updateAccount();
+  await loadProducts();
 });
 
 // 3. ACCOUNT DISPLAY
 async function updateAccount() {
-  const { data } = await db.auth.getUser();
+  const { data, error } = await db.auth.getUser();
+
+  if (error) {
+    status("adminStatus", error.message, true);
+    return;
+  }
+
   const user = data.user;
 
-  el("userPanel").hidden = !user;
+  if (el("userPanel")) {
+    el("userPanel").hidden = !user;
+  }
 
   if (user) {
-    el("userEmail").textContent = user.email;
-    status("adminStatus", "Compte connecté. Vérification des autorisations...");
+    if (el("userEmail")) {
+      el("userEmail").textContent = user.email;
+    }
+
+    status(
+      "adminStatus",
+      "Compte connecté. Vérification des autorisations..."
+    );
+
     await checkRole(user.id);
   } else {
-    status("adminStatus", "Connectez-vous pour accéder aux fonctions autorisées.");
+    status(
+      "adminStatus",
+      "Connectez-vous pour accéder aux fonctions autorisées."
+    );
   }
 }
 
@@ -100,11 +125,13 @@ el("logoutButton")?.addEventListener("click", async () => {
     return;
   }
 
-  updateAccount();
-  loadProducts();
+  await updateAccount();
+  await loadProducts();
+
+  status("loginStatus", "Vous êtes déconnecté.");
 });
 
-// 5. CHECK ADMIN ROLE
+// 5. CHECK USER ROLE
 async function checkRole(userId) {
   const { data, error } = await db
     .from("profiles")
@@ -122,7 +149,10 @@ async function checkRole(userId) {
   if (["owner", "admin", "moderator"].includes(role)) {
     status("adminStatus", "Rôle actuel : " + role);
   } else {
-    status("adminStatus", "Votre compte est un compte utilisateur standard.");
+    status(
+      "adminStatus",
+      "Votre compte est un compte utilisateur standard."
+    );
   }
 }
 
@@ -137,7 +167,9 @@ async function loadProducts() {
 
   const { data, error } = await db
     .from("products")
-    .select("id,name,description,price,currency,location,image_urls")
+    .select(
+      "id,name,description,price,currency,location,image_urls"
+    )
     .eq("status", "published")
     .order("created_at", { ascending: false });
 
@@ -150,8 +182,11 @@ async function loadProducts() {
   displayProducts(allProducts);
 }
 
+// 7. DISPLAY PRODUCTS
 function displayProducts(products) {
   const grid = el("productGrid");
+  if (!grid) return;
+
   grid.replaceChildren();
 
   if (!products.length) {
@@ -190,37 +225,45 @@ function displayProducts(products) {
   });
 }
 
-// 7. SEARCH PRODUCTS
+// 8. SEARCH PRODUCTS
 el("productSearch")?.addEventListener("input", event => {
   const query = event.target.value.toLowerCase().trim();
 
-  displayProducts(allProducts.filter(product =>
+  const filtered = allProducts.filter(product =>
     [
       product.name,
       product.description,
       product.location
-    ].some(value => (value || "").toLowerCase().includes(query))
-  ));
+    ].some(value =>
+      (value || "").toLowerCase().includes(query)
+    )
+  );
+
+  displayProducts(filtered);
 });
 
-// 8. PUBLISH PRODUCT
+// 9. PUBLISH PRODUCT
 el("productForm")?.addEventListener("submit", async event => {
   event.preventDefault();
 
-  status("productStatus", "Publication en cours...");
+  status("productStatusMessage", "Publication en cours...");
 
-  const { data: auth } = await db.auth.getUser();
-  const user = auth.user;
+  const { data: auth, error: authError } =
+    await db.auth.getUser();
 
-  if (!user) {
-    status("productStatus", "Connectez-vous avant de publier.", true);
+  if (authError || !auth.user) {
+    status(
+      "productStatusMessage",
+      "Connectez-vous avant de publier.",
+      true
+    );
     return;
   }
 
   const image = el("productImage").value.trim();
 
   const product = {
-    seller_id: user.id,
+    seller_id: auth.user.id,
     name: el("productName").value.trim(),
     category: el("productCategory").value,
     price: Number(el("productPrice").value),
@@ -237,16 +280,20 @@ el("productForm")?.addEventListener("submit", async event => {
     .insert(product);
 
   if (error) {
-    status("productStatus", error.message, true);
+    status("productStatusMessage", error.message, true);
     return;
   }
 
-  status("productStatus", "Annonce publiée avec succès.");
+  status(
+    "productStatusMessage",
+    "Annonce publiée avec succès."
+  );
+
   el("productForm").reset();
-  loadProducts();
+  await loadProducts();
 });
 
-// 9. PRIVATE CHAT
+// 10. PRIVATE CHAT
 let activeConversation = null;
 
 el("chatForm")?.addEventListener("submit", async event => {
@@ -254,18 +301,31 @@ el("chatForm")?.addEventListener("submit", async event => {
 
   status("chatStatus", "Envoi en cours...");
 
-  const { data: auth } = await db.auth.getUser();
-  const user = auth.user;
+  const { data: auth, error: authError } =
+    await db.auth.getUser();
 
-  if (!user) {
-    status("chatStatus", "Connectez-vous pour envoyer un message.", true);
+  const user = auth?.user;
+
+  if (authError || !user) {
+    status(
+      "chatStatus",
+      "Connectez-vous pour envoyer un message.",
+      true
+    );
     return;
   }
 
   const recipient = el("chatRecipient").value.trim();
   const body = el("chatMessage").value.trim();
 
-  if (!body) return;
+  if (!recipient || !body) {
+    status(
+      "chatStatus",
+      "Entrez l'identifiant du destinataire et votre message.",
+      true
+    );
+    return;
+  }
 
   let conversationId = activeConversation;
 
@@ -284,11 +344,13 @@ el("chatForm")?.addEventListener("submit", async event => {
     activeConversation = data;
   }
 
-  const { error } = await db.from("messages").insert({
-    conversation_id: conversationId,
-    sender_id: user.id,
-    body
-  });
+  const { error } = await db
+    .from("messages")
+    .insert({
+      conversation_id: conversationId,
+      sender_id: user.id,
+      body: body
+    });
 
   if (error) {
     status("chatStatus", error.message, true);
@@ -296,13 +358,18 @@ el("chatForm")?.addEventListener("submit", async event => {
   }
 
   status("chatStatus", "Message envoyé.");
+
   el("chatMessage").value = "";
-  loadMessages();
+
+  await loadMessages();
 });
 
-// 10. LOAD PRIVATE MESSAGES
+// 11. LOAD PRIVATE MESSAGES
 async function loadMessages() {
   if (!activeConversation) return;
+
+  const list = el("messageList");
+  if (!list) return;
 
   const { data, error } = await db
     .from("messages")
@@ -310,7 +377,6 @@ async function loadMessages() {
     .eq("conversation_id", activeConversation)
     .order("created_at", { ascending: true });
 
-  const list = el("messageList");
   list.replaceChildren();
 
   if (error) {
@@ -318,7 +384,7 @@ async function loadMessages() {
     return;
   }
 
-  data.forEach(message => {
+  (data || []).forEach(message => {
     const item = document.createElement("p");
     item.className = "message";
     item.textContent = message.body;
@@ -326,7 +392,7 @@ async function loadMessages() {
   });
 }
 
-// 11. INITIALIZE
+// 12. INITIALIZE
 db.auth.onAuthStateChange(() => {
   setTimeout(() => {
     updateAccount();
