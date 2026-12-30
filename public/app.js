@@ -17,7 +17,7 @@ function status(id, message, error = false) {
   node.style.color = error ? "#ff7777" : "#d6ad45";
 }
 
-// 1. CREATE ACCOUNT
+// 1. ACCOUNT CREATION
 el("signupForm")?.addEventListener("submit", async event => {
   event.preventDefault();
 
@@ -102,17 +102,22 @@ async function updateAccount() {
       el("userEmail").textContent = user.email;
     }
 
-    status(
-      "adminStatus",
-      "Compte connecté. Vérification des autorisations..."
-    );
+    status("adminStatus", "Compte connecté. Vérification des autorisations...");
 
     await checkRole(user.id);
+    await loadConversations();
   } else {
-    status(
-      "adminStatus",
-      "Connectez-vous pour accéder aux fonctions autorisées."
-    );
+    status("adminStatus", "Connectez-vous pour accéder aux fonctions autorisées.");
+
+    activeConversation = null;
+
+    if (el("messageList")) {
+      el("messageList").replaceChildren();
+    }
+
+    if (el("tigerConversationList")) {
+      el("tigerConversationList").replaceChildren();
+    }
   }
 }
 
@@ -131,7 +136,7 @@ el("logoutButton")?.addEventListener("click", async () => {
   status("loginStatus", "Vous êtes déconnecté.");
 });
 
-// 5. CHECK USER ROLE
+// 5. CHECK ROLE
 async function checkRole(userId) {
   const { data, error } = await db
     .from("profiles")
@@ -149,14 +154,11 @@ async function checkRole(userId) {
   if (["owner", "admin", "moderator"].includes(role)) {
     status("adminStatus", "Rôle actuel : " + role);
   } else {
-    status(
-      "adminStatus",
-      "Votre compte est un compte utilisateur standard."
-    );
+    status("adminStatus", "Votre compte est un compte utilisateur standard.");
   }
 }
 
-// 6. LOAD MARKETPLACE
+// 6. MARKETPLACE
 let allProducts = [];
 
 async function loadProducts() {
@@ -167,9 +169,7 @@ async function loadProducts() {
 
   const { data, error } = await db
     .from("products")
-    .select(
-      "id,name,description,price,currency,location,image_urls"
-    )
+    .select("id,name,description,price,currency,location,image_urls")
     .eq("status", "published")
     .order("created_at", { ascending: false });
 
@@ -182,7 +182,6 @@ async function loadProducts() {
   displayProducts(allProducts);
 }
 
-// 7. DISPLAY PRODUCTS
 function displayProducts(products) {
   const grid = el("productGrid");
   if (!grid) return;
@@ -214,8 +213,7 @@ function displayProducts(products) {
 
     const price = document.createElement("p");
     price.className = "price";
-    price.textContent =
-      `${product.price} ${product.currency || ""}`;
+    price.textContent = `${product.price} ${product.currency || ""}`;
 
     const location = document.createElement("p");
     location.textContent = product.location || "";
@@ -225,24 +223,24 @@ function displayProducts(products) {
   });
 }
 
-// 8. SEARCH PRODUCTS
+// 7. PRODUCT SEARCH
 el("productSearch")?.addEventListener("input", event => {
   const query = event.target.value.toLowerCase().trim();
 
-  const filtered = allProducts.filter(product =>
-    [
-      product.name,
-      product.description,
-      product.location
-    ].some(value =>
-      (value || "").toLowerCase().includes(query)
+  displayProducts(
+    allProducts.filter(product =>
+      [
+        product.name,
+        product.description,
+        product.location
+      ].some(value =>
+        (value || "").toLowerCase().includes(query)
+      )
     )
   );
-
-  displayProducts(filtered);
 });
 
-// 9. PUBLISH PRODUCT
+// 8. PUBLISH PRODUCT
 el("productForm")?.addEventListener("submit", async event => {
   event.preventDefault();
 
@@ -252,11 +250,7 @@ el("productForm")?.addEventListener("submit", async event => {
     await db.auth.getUser();
 
   if (authError || !auth.user) {
-    status(
-      "productStatusMessage",
-      "Connectez-vous avant de publier.",
-      true
-    );
+    status("productStatusMessage", "Connectez-vous avant de publier.", true);
     return;
   }
 
@@ -275,27 +269,137 @@ el("productForm")?.addEventListener("submit", async event => {
     status: "published"
   };
 
-  const { error } = await db
-    .from("products")
-    .insert(product);
+  const { error } = await db.from("products").insert(product);
 
   if (error) {
     status("productStatusMessage", error.message, true);
     return;
   }
 
-  status(
-    "productStatusMessage",
-    "Annonce publiée avec succès."
-  );
+  status("productStatusMessage", "Annonce publiée avec succès.");
 
   el("productForm").reset();
   await loadProducts();
 });
 
-// 10. PRIVATE CHAT
+// 9. PRIVATE CHAT
 let activeConversation = null;
+let currentUserId = null;
 
+// Create conversation list automatically
+function prepareChatInterface() {
+  const chatForm = el("chatForm");
+
+  if (!chatForm || el("tigerConversationList")) return;
+
+  const heading = document.createElement("h3");
+  heading.textContent = "Mes conversations";
+
+  const list = document.createElement("div");
+  list.id = "tigerConversationList";
+  list.style.marginBottom = "15px";
+
+  chatForm.parentNode.insertBefore(heading, chatForm);
+  chatForm.parentNode.insertBefore(list, chatForm);
+}
+
+// 10. LOAD ALL USER CONVERSATIONS
+async function loadConversations() {
+  prepareChatInterface();
+
+  const list = el("tigerConversationList");
+  if (!list) return;
+
+  const { data: auth, error: authError } =
+    await db.auth.getUser();
+
+  if (authError || !auth.user) return;
+
+  currentUserId = auth.user.id;
+
+  list.textContent = "Chargement des conversations...";
+
+  const { data: memberships, error } = await db
+    .from("conversation_members")
+    .select("conversation_id")
+    .eq("user_id", currentUserId);
+
+  if (error) {
+    list.textContent = "Erreur : " + error.message;
+    return;
+  }
+
+  list.replaceChildren();
+
+  if (!memberships || memberships.length === 0) {
+    list.textContent = "Aucune conversation pour le moment.";
+    return;
+  }
+
+  for (const membership of memberships) {
+    const conversationId = membership.conversation_id;
+
+    const button = document.createElement("button");
+    button.type = "button";
+    button.textContent =
+      "Conversation " + conversationId.substring(0, 8);
+
+    button.style.display = "block";
+    button.style.width = "100%";
+    button.style.marginBottom = "8px";
+    button.style.padding = "12px";
+    button.style.background = "#171717";
+    button.style.color = "#d6ad45";
+    button.style.border = "1px solid #d6ad45";
+    button.style.borderRadius = "8px";
+
+    button.addEventListener("click", async () => {
+      await selectConversation(conversationId);
+    });
+
+    list.appendChild(button);
+  }
+
+  if (
+    activeConversation &&
+    memberships.some(item =>
+      item.conversation_id === activeConversation
+    )
+  ) {
+    await loadMessages();
+  } else if (!activeConversation && memberships.length === 1) {
+    await selectConversation(memberships[0].conversation_id);
+  }
+}
+
+// 11. SELECT A CONVERSATION
+async function selectConversation(conversationId) {
+  activeConversation = conversationId;
+
+  const { data: members, error } = await db
+    .from("conversation_members")
+    .select("user_id")
+    .eq("conversation_id", conversationId);
+
+  if (error) {
+    status("chatStatus", error.message, true);
+    return;
+  }
+
+  const otherMember = (members || []).find(
+    member => member.user_id !== currentUserId
+  );
+
+  if (otherMember && el("chatRecipient")) {
+    el("chatRecipient").value = otherMember.user_id;
+  }
+
+  status("chatStatus", "Conversation ouverte.");
+
+  await loadMessages();
+}
+
+// 12. SEND MESSAGE
 el("chatForm")?.addEventListener("submit", async event => {
   event.preventDefault();
 
@@ -304,32 +408,27 @@ el("chatForm")?.addEventListener("submit", async event => {
   const { data: auth, error: authError } =
     await db.auth.getUser();
 
-  const user = auth?.user;
-
-  if (authError || !user) {
-    status(
-      "chatStatus",
-      "Connectez-vous pour envoyer un message.",
-      true
-    );
+  if (authError || !auth.user) {
+    status("chatStatus", "Connectez-vous pour envoyer un message.", true);
     return;
   }
 
   const recipient = el("chatRecipient").value.trim();
   const body = el("chatMessage").value.trim();
 
-  if (!recipient || !body) {
-    status(
-      "chatStatus",
-      "Entrez l'identifiant du destinataire et votre message.",
-      true
-    );
+  if (!body) {
+    status("chatStatus", "Écrivez votre message.", true);
     return;
   }
 
   let conversationId = activeConversation;
 
   if (!conversationId) {
+    if (!recipient) {
+      status("chatStatus", "Entrez l'ID du destinataire.", true);
+      return;
+    }
+
     const { data, error } = await db.rpc(
       "tiger_start_conversation",
       { p_other_user: recipient }
@@ -344,13 +443,11 @@ el("chatForm")?.addEventListener("submit", async event => {
     activeConversation = data;
   }
 
-  const { error } = await db
-    .from("messages")
-    .insert({
-      conversation_id: conversationId,
-      sender_id: user.id,
-      body: body
-    });
+  const { error } = await db.from("messages").insert({
+    conversation_id: conversationId,
+    sender_id: auth.user.id,
+    body: body
+  });
 
   if (error) {
     status("chatStatus", error.message, true);
@@ -358,13 +455,13 @@ el("chatForm")?.addEventListener("submit", async event => {
   }
 
   status("chatStatus", "Message envoyé.");
-
   el("chatMessage").value = "";
 
+  await loadConversations();
   await loadMessages();
 });
 
-// 11. LOAD PRIVATE MESSAGES
+// 13. LOAD MESSAGES OF SELECTED CONVERSATION
 async function loadMessages() {
   if (!activeConversation) return;
 
@@ -380,25 +477,50 @@ async function loadMessages() {
   list.replaceChildren();
 
   if (error) {
-    list.textContent = error.message;
+    list.textContent = "Erreur : " + error.message;
     return;
   }
 
-  (data || []).forEach(message => {
+  if (!data || data.length === 0) {
+    list.textContent = "Aucun message dans cette conversation.";
+    return;
+  }
+
+  data.forEach(message => {
     const item = document.createElement("p");
     item.className = "message";
-    item.textContent = message.body;
+
+    const sender = document.createElement("strong");
+    sender.textContent =
+      message.sender_id === currentUserId ? "Moi : " : "Autre membre : ";
+
+    const content = document.createElement("span");
+    content.textContent = message.body;
+
+    item.append(sender, content);
     list.appendChild(item);
   });
 }
 
-// 12. INITIALIZE
+// 14. REFRESH CHAT WHEN PAGE IS OPEN
+async function refreshChat() {
+  if (!currentUserId) return;
+
+  await loadConversations();
+}
+
+// 15. INITIALIZE
+prepareChatInterface();
+
 db.auth.onAuthStateChange(() => {
-  setTimeout(() => {
-    updateAccount();
-    loadProducts();
+  setTimeout(async () => {
+    await updateAccount();
+    await loadProducts();
   }, 0);
 });
 
 loadProducts();
 updateAccount();
+
+// Refresh conversations and messages periodically
+setInterval(refreshChat, 10000);
