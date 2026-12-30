@@ -7,6 +7,30 @@
   <meta name="description" content="TIGER NDUWAYEZU OFFICIAL - Marketplace et communauté">
   <title>TIGER NDUWAYEZU OFFICIAL</title>
   <link rel="stylesheet" href="styles.css">
+  <style>
+    .profile-box {
+      background: #151515;
+      border: 1px solid #b99538;
+      border-radius: 12px;
+      padding: 18px;
+      margin: 20px 0;
+    }
+    .profile-avatar {
+      width: 110px;
+      height: 110px;
+      border-radius: 50%;
+      object-fit: cover;
+      border: 3px solid #d6ad45;
+      display: block;
+      margin: 12px 0;
+      background: #222;
+    }
+    .profile-box input, .profile-box button {
+      margin: 7px 0;
+      max-width: 100%;
+    }
+    .section-space { padding-top: 35px; padding-bottom: 35px; }
+  </style>
 </head>
 
 <body>
@@ -14,18 +38,19 @@
 <header>
   <div class="wrap nav">
     <a class="brand" href="#home">
-      TIGER <small>NDUWAYEZU OFFICIAL</small>
+      TIGER
+      <small>NDUWAYEZU OFFICIAL</small>
     </a>
 
     <nav>
       <a href="#home">Accueil</a>
       <a href="#market">Marketplace</a>
       <a href="#account">Compte</a>
-      <a href="#chat">Chat</a>
+      <a href="#chat">Chat privé</a>
       <a href="#administration">Administration</a>
     </nav>
 
-    <select id="lang" aria-label="Langue">
+    <select id="languageSelect" aria-label="Langue">
       <option value="fr">Français</option>
       <option value="en">English</option>
       <option value="sw">Kiswahili</option>
@@ -36,319 +61,243 @@
 
 <main>
 
-<!-- ACCUEIL -->
-<section id="home" class="hero wrap">
-  <p>UNE PLATEFORME • QUATRE LANGUES • UNE COMMUNAUTÉ</p>
+  <!-- HOME -->
+  <section id="home" class="hero section-space">
+    <div class="wrap">
+      <h1>TIGER NDUWAYEZU OFFICIAL</h1>
+      <h2>Une plateforme. Plusieurs possibilités.</h2>
+      <p>
+        Découvrez, achetez, vendez, communiquez et développez
+        vos activités au sein d'une communauté.
+      </p>
+      <a class="button" href="#market">Explorer le Marketplace</a>
+      <a class="button" href="#account">Créer un compte</a>
+    </div>
+  </section>
 
-  <h1>TIGER<br>CONNECT &amp; TRADE.</h1>
+  <!-- PRESENTATION -->
+  <section class="wrap section-space">
+    <h2>Bienvenue dans notre communauté</h2>
+    <div class="grid">
+      <article class="card">
+        <h3>Marketplace</h3>
+        <p>Publiez et découvrez des produits et services.</p>
+      </article>
+      <article class="card">
+        <h3>Communication</h3>
+        <p>Échangez des messages privés avec les membres.</p>
+      </article>
+      <article class="card">
+        <h3>Communauté</h3>
+        <p>Créez votre profil et développez votre réseau.</p>
+      </article>
+    </div>
+  </section>
 
-  <p>
-    Découvrez des produits, développez votre activité
-    et échangez avec une communauté.
-  </p>
-
-  <a class="btn" href="#market">Explorer le marketplace</a>
-  <a class="btn" href="#account">Créer un compte</a>
-</section>
-
-<!-- PRESENTATION -->
-<section class="wrap">
-  <div class="grid">
-
-    <article class="card">
-      <h3>01 / COMMERCE</h3>
-      <h2>Vendez vos produits</h2>
-      <p>Créez votre vitrine et publiez vos articles.</p>
-    </article>
-
-    <article class="card">
-      <h3>02 / COMMUNAUTÉ</h3>
-      <h2>Discutez et échangez</h2>
-      <p>Communiquez avec les autres membres.</p>
-    </article>
-
-    <article class="card">
-      <h3>03 / REVENUS</h3>
-      <h2>Développez vos activités</h2>
-      <p>Découvrez les possibilités commerciales.</p>
-    </article>
-
-  </div>
-</section>
-
-<!-- MARKETPLACE -->
-<section id="market" class="wrap section">
-
-  <p>TIGER MARKETPLACE</p>
-  <h2>Découvrez les offres</h2>
-
-  <input
-    id="productSearch"
-    type="search"
-    placeholder="Rechercher un produit..."
-  >
-
-  <div id="productGrid" class="grid"></div>
-
-  <h3>Publier un produit</h3>
-
-  <form id="productForm">
-
-    <input id="productName"
-      type="text"
-      placeholder="Nom du produit"
-      required
-    >
-
-    <input id="productCategory"
-      type="text"
-      placeholder="Catégorie"
-      required
-    >
-
-    <input id="productPrice"
-      type="number"
-      min="0"
-      placeholder="Prix"
-      required
-    >
-
-    <input id="productCurrency"
-      type="text"
-      placeholder="Devise"
-      value="BIF"
-    >
-
-    <input id="productLocation"
-      type="text"
-      placeholder="Lieu"
-      required
-    >
-
-    <input id="productPhone"
-      type="tel"
-      placeholder="Téléphone de contact"
-      required
-    >
-
-    <input id="productImage"
-      type="url"
-      placeholder="Lien de l'image (facultatif)"
-    >
-
-    <textarea id="productDescription"
-      placeholder="Description du produit"
-    ></textarea>
+  <!-- MARKETPLACE -->
+  <section id="market" class="wrap section-space">
+    <h2>Marketplace</h2>
+    <p>Découvrez les annonces publiées par les membres.</p>
 
     <input
-      id="productStatus"
-      type="hidden"
-      value="published"
+      type="search"
+      id="productSearch"
+      placeholder="Rechercher un produit..."
     >
 
-    <button type="submit">Publier le produit</button>
+    <div id="productGrid" class="grid">
+      Chargement des annonces...
+    </div>
 
-    <p id="productStatusMessage"></p>
+    <h3>Publier une annonce</h3>
 
-  </form>
-</section>
+    <form id="productForm">
+      <label for="productName">Nom du produit ou service</label>
+      <input id="productName" required placeholder="Nom du produit">
 
-<!-- COMPTE -->
-<section id="account" class="wrap section">
+      <label for="productCategory">Catégorie</label>
+      <select id="productCategory" required>
+        <option value="">Choisir une catégorie</option>
+        <option value="Électronique">Électronique</option>
+        <option value="Vêtements">Vêtements</option>
+        <option value="Maison">Maison</option>
+        <option value="Services">Services</option>
+        <option value="Alimentation">Alimentation</option>
+        <option value="Autres">Autres</option>
+      </select>
 
-  <p>TIGER ACCOUNT</p>
-  <h2>Votre compte</h2>
+      <label for="productPrice">Prix</label>
+      <input id="productPrice" type="number" min="0" required>
 
-  <div class="grid">
+      <label for="productCurrency">Devise</label>
+      <select id="productCurrency" required>
+        <option value="BIF">BIF</option>
+        <option value="USD">USD</option>
+        <option value="EUR">EUR</option>
+        <option value="KES">KES</option>
+      </select>
 
-    <!-- INSCRIPTION -->
-    <article class="card">
+      <label for="productLocation">Localisation</label>
+      <input id="productLocation" required placeholder="Ville, pays">
 
+      <label for="productPhone">Téléphone de contact</label>
+      <input id="productPhone" required type="tel">
+
+      <label for="productImage">Lien de l'image (facultatif)</label>
+      <input id="productImage" type="url" placeholder="https://...">
+
+      <label for="productDescription">Description</label>
+      <textarea id="productDescription" rows="4"></textarea>
+
+      <input id="productStatus" type="hidden" value="published">
+
+      <button type="submit">Publier l'annonce</button>
+      <p id="productStatusMessage"></p>
+    </form>
+  </section>
+
+  <!-- ACCOUNT -->
+  <section id="account" class="wrap section-space">
+    <h2>Mon compte</h2>
+
+    <div id="userPanel" hidden>
+
+      <div class="profile-box">
+        <h3>Mon espace personnel</h3>
+
+        <img
+          id="profileAvatar"
+          class="profile-avatar"
+          alt="Photo de profil"
+          src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='110' height='110'%3E%3Crect width='100%25' height='100%25' fill='%23222222'/%3E%3Ctext x='50%25' y='55%25' font-size='35' text-anchor='middle' fill='%23d6ad45'%3E%3F%3C/text%3E%3C/svg%3E"
+        >
+
+        <p id="userEmail"></p>
+        <p id="profileDisplayName"></p>
+        <p id="profileDisplayPhone"></p>
+
+        <h3>Ma photo de profil</h3>
+        <form id="profileForm">
+          <label for="profileName">Nom complet</label>
+          <input id="profileName" type="text" placeholder="Votre nom complet">
+
+          <label for="profilePhone">Téléphone</label>
+          <input id="profilePhone" type="tel" placeholder="Votre téléphone">
+
+          <label for="profileImageFile">Choisir une photo</label>
+          <input
+            id="profileImageFile"
+            type="file"
+            accept="image/png,image/jpeg,image/webp"
+          >
+
+          <button type="submit">Enregistrer mon profil</button>
+          <p id="profileStatus"></p>
+        </form>
+      </div>
+
+      <button id="logoutButton" type="button">
+        Déconnexion
+      </button>
+    </div>
+
+    <div id="accountForms">
       <h3>Créer un compte</h3>
 
       <form id="signupForm">
+        <label for="signupName">Nom complet</label>
+        <input id="signupName" required>
 
-        <input
-          id="signupName"
-          type="text"
-          placeholder="Nom complet"
-          required
-        >
+        <label for="signupPhone">Téléphone</label>
+        <input id="signupPhone" type="tel" required>
 
-        <input
-          id="signupPhone"
-          type="tel"
-          placeholder="Téléphone (+257...)"
-          required
-        >
+        <label for="signupEmail">Adresse e-mail</label>
+        <input id="signupEmail" type="email" required>
 
-        <input
-          id="signupEmail"
-          type="email"
-          placeholder="Adresse email"
-          required
-        >
-
-        <input
-          id="signupPassword"
-          type="password"
-          minlength="8"
-          placeholder="Mot de passe (8 caractères minimum)"
-          required
-        >
+        <label for="signupPassword">Mot de passe</label>
+        <input id="signupPassword" type="password" minlength="6" required>
 
         <button type="submit">Créer mon compte</button>
-
         <p id="signupStatus"></p>
-
       </form>
 
-    </article>
+      <hr>
 
-    <!-- CONNEXION -->
-    <article class="card">
-
-      <h3>Connexion</h3>
+      <h3>Se connecter</h3>
 
       <form id="loginForm">
+        <label for="loginEmail">Adresse e-mail</label>
+        <input id="loginEmail" type="email" required>
 
-        <input
-          id="loginEmail"
-          type="email"
-          placeholder="Adresse email"
-          required
-        >
-
-        <input
-          id="loginPassword"
-          type="password"
-          placeholder="Mot de passe"
-          required
-        >
+        <label for="loginPassword">Mot de passe</label>
+        <input id="loginPassword" type="password" required>
 
         <button type="submit">Se connecter</button>
-
         <p id="loginStatus"></p>
-
       </form>
+    </div>
+  </section>
 
-    </article>
+  <!-- CHAT -->
+  <section id="chat" class="wrap section-space">
+    <h2>Chat privé</h2>
+    <p>Envoyez des messages privés aux autres membres.</p>
 
-  </div>
+    <form id="chatForm">
+      <label for="chatRecipient">ID du destinataire</label>
+      <input
+        id="chatRecipient"
+        placeholder="ID de l'utilisateur"
+      >
 
-  <!-- ESPACE UTILISATEUR -->
-  <div id="userPanel" class="card" hidden>
+      <label for="chatMessage">Votre message</label>
+      <textarea
+        id="chatMessage"
+        rows="3"
+        placeholder="Écrire un message..."
+        required
+      ></textarea>
 
-    <h3>Votre espace personnel</h3>
+      <button type="submit">Envoyer</button>
+      <p id="chatStatus"></p>
+    </form>
 
-    <p id="userEmail"></p>
+    <h3>Messages</h3>
+    <div id="messageList"></div>
+  </section>
 
-    <button id="logoutButton" type="button">
-      Se déconnecter
-    </button>
+  <!-- ADMINISTRATION -->
+  <section id="administration" class="wrap section-space">
+    <h2>Administration</h2>
+    <p id="adminStatus">Connectez-vous pour vérifier vos autorisations.</p>
+  </section>
 
-  </div>
-
-</section>
-
-<!-- CHAT -->
-<section id="chat" class="wrap section">
-
-  <p>TIGER CHAT</p>
-  <h2>Messagerie privée</h2>
-
-  <p>Connectez-vous pour échanger avec les autres membres.</p>
-
-  <form id="chatForm">
-
-    <input
-      id="chatRecipient"
-      type="text"
-      placeholder="Identifiant du destinataire"
-      required
-    >
-
-    <textarea
-      id="chatMessage"
-      placeholder="Votre message..."
-      required
-    ></textarea>
-
-    <button type="submit">Envoyer le message</button>
-
-    <p id="chatStatus"></p>
-
-  </form>
-
-  <div id="messageList"></div>
-
-</section>
-
-<!-- ADMINISTRATION -->
-<section id="administration" class="wrap section">
-
-  <p>TIGER ADMINISTRATION</p>
-  <h2>Administration</h2>
-
-  <div class="grid">
-
-    <article class="card">
-      <h3>Owner / Super Admin</h3>
-      <p>Gestion principale de la plateforme.</p>
-    </article>
-
-    <article class="card">
-      <h3>Admin délégué</h3>
-      <p>Gestion des fonctions autorisées.</p>
-    </article>
-
-    <article class="card">
-      <h3>Modérateur</h3>
-      <p>Gestion des annonces et signalements.</p>
-    </article>
-
-  </div>
-
-  <p id="adminStatus"></p>
-
-</section>
-
-<!-- PAIEMENTS -->
-<section id="payments" class="wrap section">
-
-  <h2>Paiements</h2>
-
-  <p>
-    Lumicash, EcoCash, Visa, Mastercard,
-    virement bancaire et autres Mobile Money.
-  </p>
-
-  <p>
-    Les paiements seront activés après configuration
-    des prestataires et des comptes marchands.
-  </p>
-
-</section>
+  <!-- PAYMENTS -->
+  <section id="payments" class="wrap section-space">
+    <h2>Paiements</h2>
+    <p>
+      Les moyens de paiement prévus sont Lumicash, EcoCash,
+      Visa, Mastercard, virement bancaire et autres Mobile Money.
+    </p>
+    <p>
+      L'activation des paiements sera réalisée après la configuration
+      des prestataires et des comptes marchands.
+    </p>
+  </section>
 
 </main>
 
-<!-- FOOTER -->
-<footer class="wrap">
-
-  <p>© TIGER NDUWAYEZU OFFICIAL</p>
-  <p>Bujumbura, Burundi</p>
-  <p>nduwayezut41@gmail.com</p>
-
+<footer class="section-space">
+  <div class="wrap">
+    <h3>TIGER NDUWAYEZU OFFICIAL</h3>
+    <p>Une plateforme de commerce et de communication.</p>
+    <p>© 2026 TIGER NDUWAYEZU OFFICIAL. Tous droits réservés.</p>
+  </div>
 </footer>
 
-<!-- SCRIPTS -->
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="supabase-config.js"></script>
 <script src="app.js"></script>
 
 </body>
 </html>
-
-
-
-
