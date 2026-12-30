@@ -81,7 +81,60 @@
   </form>
 </section>
 
+   
 <section id="account" class="wrap section">
+  <p>TIGER ACCOUNT</p>
+  <h2>Créer votre compte</h2>
+
+  <div class="grid">
+    <article class="card">
+      <h3>Inscription</h3>
+
+      <form id="signupForm">
+        <input id="signupName" type="text"
+          placeholder="Nom complet" required>
+
+        <input id="signupPhone" type="tel"
+          placeholder="Téléphone (+257...)" required>
+
+        <input id="signupEmail" type="email"
+          placeholder="Adresse email" required>
+
+        <input id="signupPassword" type="password"
+          minlength="8"
+          placeholder="Mot de passe (8 caractères minimum)"
+          required>
+
+        <button type="submit">Créer mon compte</button>
+        <p id="signupStatus"></p>
+      </form>
+    </article>
+
+    <article class="card">
+      <h3>Connexion</h3>
+
+      <form id="loginForm">
+        <input id="loginEmail" type="email"
+          placeholder="Adresse email" required>
+
+        <input id="loginPassword" type="password"
+          placeholder="Mot de passe" required>
+
+        <button type="submit">Se connecter</button>
+        <p id="loginStatus"></p>
+      </form>
+    </article>
+  </div>
+
+  <div id="userPanel" class="card" hidden>
+    <h3>Votre espace personnel</h3>
+    <p id="userEmail"></p>
+    <button id="logoutButton" type="button">
+      Se déconnecter
+    </button>
+  </div>
+</section>
+ class="wrap section">
   <p>TIGER ACCOUNT</p>
   <h2>Créer votre compte</h2>
 
