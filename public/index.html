@@ -1,128 +1,271 @@
-<!doctype html>
+
+<!DOCTYPE html>
 <html lang="fr">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="theme-color" content="#090909">
-<meta name="description" content="TIGER NDUWAYEZU OFFICIAL - Connect & Trade.">
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#080808">
+<meta name="description" content="TIGER NDUWAYEZU OFFICIAL - Marketplace et communauté">
 <title>TIGER NDUWAYEZU OFFICIAL</title>
 <link rel="stylesheet" href="styles.css">
 </head>
 <body>
 
-<header>
-<div class="wrap nav">
-<a class="brand" href="#home">TIGER<small>NDUWAYEZU OFFICIAL</small></a>
-<nav>
-<a href="#home" data-i="home">Accueil</a>
-<a href="#market" data-i="market">Marketplace</a>
-<a href="#chat" data-i="chat">Chat</a>
-<a href="#account" data-i="account">Compte</a>
-<a href="#admin" data-i="admin">Administration</a>
-</nav>
-<select id="lang">
-<option value="fr">Français</option>
-<option value="en">English</option>
-<option value="sw">Kiswahili</option>
-<option value="rn">Kirundi</option>
-</select>
-</div>
+<header class="topbar">
+  <div class="shell nav">
+    <a class="brand" href="#home">
+      <span class="brand-mark">T</span>
+      <span>TIGER<small>NDUWAYEZU OFFICIAL</small></span>
+    </a>
+
+    <button id="menuToggle" class="menu-toggle">☰</button>
+
+    <nav id="mainNav">
+      <a href="#home">Accueil</a>
+      <a href="#market">Marketplace</a>
+      <a href="#sell">Vendre</a>
+      <a href="#messages">Messages</a>
+      <a href="#account">Compte</a>
+      <a href="#admin" id="adminNav" hidden>Admin</a>
+    </nav>
+
+    <select id="language">
+      <option value="fr">Français</option>
+      <option value="en">English</option>
+      <option value="sw">Kiswahili</option>
+      <option value="rn">Kirundi</option>
+    </select>
+  </div>
 </header>
 
-<main class="wrap">
+<main>
 
-<section id="home" class="hero">
-<b>UNE PLATEFORME • QUATRE LANGUES • UNE COMMUNAUTÉ</b>
-<h1>TIGER<br><span>CONNECT & TRADE.</span></h1>
-<p>Découvrez des produits, développez votre activité et échangez avec une communauté.</p>
-<a class="btn" href="#market">Explorer le marketplace</a>
-<a class="btn outline" href="#account">Créer un compte</a>
+<section class="hero shell" id="home">
+  <div class="hero-copy">
+    <span class="eyebrow">CONNECT • DISCOVER • TRADE</span>
+    <h1>Une plateforme.<br><em>Des possibilités infinies.</em></h1>
+    <p>Découvrez des produits, développez votre activité et échangez avec une communauté.</p>
+    <div class="hero-actions">
+      <a class="btn gold" href="#market">Explorer le marketplace</a>
+      <a class="btn ghost" href="#account">Créer un compte</a>
+    </div>
+  </div>
+  <div class="hero-art">
+    <div class="monogram">T<span>N</span></div>
+    <div class="hero-caption">TIGER<br><b>OFFICIAL</b></div>
+  </div>
 </section>
 
-<section class="grid">
-<article>
-<b>01 / COMMERCE</b>
-<h2>Vendez vos produits</h2>
-<p>Créez votre vitrine et publiez vos articles.</p>
-</article>
-<article>
-<b>02 / COMMUNAUTÉ</b>
-<h2>Discutez et échangez</h2>
-<p>Communiquez avec les autres membres.</p>
-</article>
-<article>
-<b>03 / REVENUS</b>
-<h2>Développez vos activités</h2>
-<p>Abonnements vendeurs et commissions clairement annoncés.</p>
-</article>
+<section class="feature-strip shell">
+  <div><b>01</b><span>Marketplace</span><small>Produits et services</small></div>
+  <div><b>02</b><span>Communauté</span><small>Échanges privés</small></div>
+  <div><b>03</b><span>Opportunités</span><small>Développez vos ventes</small></div>
 </section>
 
-<section id="market">
-<b>TIGER MARKETPLACE</b>
-<h2>Découvrez les offres</h2>
-<p>Les annonces réelles seront chargées depuis le serveur.</p>
-<div class="grid">
-<article>
-<div class="emoji">📱</div>
-<h3>Smartphones</h3>
-<p>Électronique</p>
-</article>
-<article>
-<div class="emoji">👕</div>
-<h3>Vêtements</h3>
-<p>Mode</p>
-</article>
-<article>
-<div class="emoji">🪑</div>
-<h3>Maison</h3>
-<p>Articles ménagers</p>
-</article>
-</div>
+<section class="section shell" id="market">
+  <div class="section-head">
+    <div>
+      <span class="eyebrow">TIGER MARKETPLACE</span>
+      <h2>Découvrez les offres</h2>
+      <p>Des annonces publiées par les membres de la communauté.</p>
+    </div>
+    <div class="market-tools">
+      <input id="searchProducts" type="search" placeholder="Rechercher…">
+      <select id="categoryFilter">
+        <option value="">Toutes catégories</option>
+        <option>Électronique</option>
+        <option>Mode</option>
+        <option>Maison</option>
+        <option>Services</option>
+        <option>Autre</option>
+      </select>
+    </div>
+  </div>
+  <div id="productGrid" class="product-grid">
+    <div class="empty-state">Chargement des annonces…</div>
+  </div>
+  <p id="marketNotice" class="notice"></p>
 </section>
 
-<section id="chat">
-<b>TIGER CHAT</b>
-<h2>Messagerie communautaire</h2>
-<p>La messagerie sera activée après configuration des comptes et des contrôles d'accès.</p>
-<aside>Les conversations privées sont réservées à leurs participants.</aside>
+<section class="section section-dark" id="sell">
+  <div class="shell split">
+    <div>
+      <span class="eyebrow">POUR LES VENDEURS</span>
+      <h2>Votre activité mérite une vitrine.</h2>
+      <p>Publiez vos produits et services et trouvez de nouveaux clients.</p>
+    </div>
+
+    <form id="productForm" class="panel form-grid">
+      <h3>Publier une annonce</h3>
+
+      <label>Nom du produit ou service
+        <input name="name" required>
+      </label>
+
+      <label>Catégorie
+        <select name="category" required>
+          <option value="">Choisir</option>
+          <option>Électronique</option>
+          <option>Mode</option>
+          <option>Maison</option>
+          <option>Services</option>
+          <option>Autre</option>
+        </select>
+      </label>
+
+      <label>Prix
+        <input name="price" type="number" min="0" required>
+      </label>
+
+      <label>Devise
+        <select name="currency">
+          <option value="BIF">BIF</option>
+          <option value="USD">USD</option>
+          <option value="EUR">EUR</option>
+        </select>
+      </label>
+
+      <label>Lieu
+        <input name="location" required>
+      </label>
+
+      <label>Description
+        <textarea name="description" rows="4"></textarea>
+      </label>
+
+      <label>Téléphone
+        <input name="contact_phone" required>
+      </label>
+
+      <label>Image URL (facultatif)
+        <input name="image_url" type="url">
+      </label>
+
+      <button class="btn gold full" type="submit">Publier</button>
+      <p id="productMessage" class="form-message"></p>
+    </form>
+  </div>
 </section>
 
-<section id="account">
-<b>TIGER ACCOUNT</b>
-<h2>Votre compte</h2>
-<p>L'inscription sera activée après configuration du backend.</p>
+<section class="section shell" id="messages">
+  <span class="eyebrow">TIGER CHAT</span>
+  <h2>Vos conversations privées</h2>
+  <p>Seuls les membres d'une conversation peuvent lire ses messages.</p>
+
+  <div class="chat-layout panel">
+    <aside class="chat-list">
+      <h3>Conversations</h3>
+      <div id="conversationList">
+        Connectez-vous pour voir vos conversations.
+      </div>
+    </aside>
+
+    <div class="chat-main">
+      <div id="chatHeader" class="chat-header">
+        Sélectionnez une conversation
+      </div>
+
+      <div id="messageList" class="message-list">
+        Vos messages apparaîtront ici.
+      </div>
+
+      <form id="messageForm" class="message-compose">
+        <input name="message" placeholder="Écrire un message…" required>
+        <button class="btn gold" type="submit">Envoyer</button>
+      </form>
+    </div>
+  </div>
 </section>
 
-<section id="admin">
-<b>TIGER ADMINISTRATION</b>
-<h2>Uburongozi</h2>
-<div class="grid">
-<article>
-<h3>Owner / Super Admin</h3>
-<p>Gère les réglages sensibles et attribue les rôles.</p>
-</article>
-<article>
-<h3>Admin délégué</h3>
-<p>Accède uniquement aux fonctions autorisées.</p>
-</article>
-<article>
-<h3>Modérateur</h3>
-<p>Traite les annonces et les signalements.</p>
-</article>
-</div>
+<section class="section section-dark" id="account">
+  <div class="shell account-layout">
+    <div>
+      <span class="eyebrow">TIGER ACCOUNT</span>
+      <h2>Votre espace personnel</h2>
+      <p>Créez votre compte ou connectez-vous pour vendre, acheter et discuter.</p>
+      <div class="session-card">
+        <span class="status-dot"></span>
+        <span id="sessionText">Vous n’êtes pas connecté.</span>
+      </div>
+      <button id="logoutButton" class="btn ghost" type="button" hidden>
+        Se déconnecter
+      </button>
+    </div>
+
+    <div class="auth-grid">
+      <form id="signupForm" class="panel">
+        <h3>Créer un compte</h3>
+        <label>Nom complet
+          <input name="full_name" required>
+        </label>
+        <label>Email
+          <input name="email" type="email" required>
+        </label>
+        <label>Mot de passe
+          <input name="password" type="password" minlength="8" required>
+        </label>
+        <button class="btn gold full">Créer mon compte</button>
+        <p id="signupMessage" class="form-message"></p>
+      </form>
+
+      <form id="loginForm" class="panel">
+        <h3>Connexion</h3>
+        <label>Email
+          <input name="email" type="email" required>
+        </label>
+        <label>Mot de passe
+          <input name="password" type="password" required>
+        </label>
+        <button class="btn gold full">Se connecter</button>
+        <p id="loginMessage" class="form-message"></p>
+      </form>
+    </div>
+  </div>
 </section>
 
-<aside>
-<b>Version de développement :</b>
-Les achats, paiements, comptes et messages ne sont pas encore activés.
-</aside>
+<section class="section shell" id="admin" hidden>
+  <span class="eyebrow">CONTROL CENTER</span>
+  <h2>Administration</h2>
+  <div class="admin-grid">
+    <article class="panel">
+      <h3>Utilisateurs</h3>
+      <p id="adminUsers">—</p>
+    </article>
+    <article class="panel">
+      <h3>Annonces publiées</h3>
+      <p id="adminProducts">—</p>
+    </article>
+    <article class="panel">
+      <h3>Rôle actuel</h3>
+      <p id="adminRole">—</p>
+    </article>
+  </div>
+</section>
+
+<section class="section shell payment-note">
+  <span class="eyebrow">PAIEMENTS</span>
+  <h2>Des paiements adaptés à la région.</h2>
+  <p>Lumicash, EcoCash, Visa/Mastercard, virement bancaire et autres Mobile Money. Leur activation nécessite les accès officiels des prestataires.</p>
+</section>
 
 </main>
 
-<footer class="wrap">
-© TIGER NDUWAYEZU OFFICIAL · Bujumbura, Burundi · nduwayezut41@gmail.com
+<footer>
+  <div class="shell footer-inner">
+    <div class="brand">
+      <span class="brand-mark">T</span>
+      <span>TIGER<small>NDUWAYEZU OFFICIAL</small></span>
+    </div>
+    <p>© <span id="year"></span> TIGER NDUWAYEZU OFFICIAL</p>
+    <a href="mailto:nduwayezut41@gmail.com">Contact</a>
+  </div>
 </footer>
 
+<div id="toast" class="toast"></div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="supabase-config.js"></script>
 <script src="app.js"></script>
+
 </body>
 </html>
