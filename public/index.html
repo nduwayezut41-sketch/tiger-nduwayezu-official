@@ -88,7 +88,41 @@
   <div class="grid">
     <article class="card">
       <h3>Inscription</h3>
-      <form id="signupForm">
+      
+<form id="signupForm">
+  <input
+    id="signupName"
+    type="text"
+    placeholder="Nom complet"
+    required
+  >
+
+  <input
+    id="signupPhone"
+    type="tel"
+    placeholder="Numéro de téléphone (ex: +257...)"
+    required
+  >
+
+  <input
+    id="signupEmail"
+    type="email"
+    placeholder="Adresse email"
+    required
+  >
+
+  <input
+    id="signupPassword"
+    type="password"
+    minlength="8"
+    placeholder="Mot de passe (8 caractères minimum)"
+    required
+  >
+
+  <button type="submit">Créer mon compte</button>
+  <p id="signupStatus"></p>
+</form>
+
         <input id="signupName" placeholder="Nom complet" required>
         <input id="signupEmail" type="email" placeholder="Adresse email" required>
         <input id="signupPassword" type="password" minlength="8" placeholder="Mot de passe (8 caractères minimum)" required>
