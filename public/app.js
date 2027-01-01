@@ -713,7 +713,8 @@ loadProducts();
 updateAccount();
 
 // Refresh conversations every 10 seconds
-setInterval(refreshChat, 10000);// 19. SECURE EMAIL CHANGE
+setInterval(refreshChat, 10000);
+// 19. SECURE EMAIL CHANGE
 function prepareEmailChangeInterface() {
   const panel = el("userPanel");
   if (!panel || el("tigerEmailChange")) return;
