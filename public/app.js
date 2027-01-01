@@ -827,3 +827,170 @@ db.auth.onAuthStateChange(() => {
     prepareEmailChangeInterface();
   }, 0);
 });
+
+
+/* 21. OWNER DASHBOARD */
+
+async function prepareOwnerDashboard() {
+  const adminSection = el("administration");
+  if (!adminSection) return;
+
+  let dashboard = el("tigerOwnerDashboard");
+
+  if (!dashboard) {
+    dashboard = document.createElement("div");
+    dashboard.id = "tigerOwnerDashboard";
+    dashboard.style.marginTop = "25px";
+    dashboard.style.padding = "18px";
+    dashboard.style.background = "#151515";
+    dashboard.style.border = "1px solid #d6ad45";
+    dashboard.style.borderRadius = "12px";
+    adminSection.appendChild(dashboard);
+  }
+
+  const { data: auth } = await db.auth.getUser();
+
+  if (!auth?.user) {
+    dashboard.hidden = true;
+    return;
+  }
+
+  const { data: profile, error: profileError } = await db
+    .from("profiles")
+    .select("role")
+    .eq("id", auth.user.id)
+    .maybeSingle();
+
+  if (profileError || profile?.role !== "owner") {
+    dashboard.hidden = true;
+    return;
+  }
+
+  dashboard.hidden = false;
+  dashboard.replaceChildren();
+
+  const heading = document.createElement("h3");
+  heading.textContent = "Tableau de bord du Owner";
+
+  const description = document.createElement("p");
+  description.textContent =
+    "Gestion sécurisée des utilisateurs et des autorisations.";
+
+  const refreshButton = document.createElement("button");
+  refreshButton.type = "button";
+  refreshButton.textContent = "Actualiser la liste";
+
+  const message = document.createElement("p");
+  message.id = "tigerOwnerMessage";
+
+  const userList = document.createElement("div");
+  userList.id = "tigerOwnerUserList";
+
+  dashboard.append(
+    heading,
+    description,
+    refreshButton,
+    message,
+    userList
+  );
+
+  async function loadOwnerUsers() {
+    userList.textContent = "Chargement des utilisateurs...";
+    message.textContent = "";
+
+    const { data, error } = await db.rpc(
+      "tiger_owner_list_users"
+    );
+
+    if (error) {
+      userList.textContent = "Erreur : " + error.message;
+      return;
+    }
+
+    userList.replaceChildren();
+
+    if (!data || data.length === 0) {
+      userList.textContent = "Aucun utilisateur trouvé.";
+      return;
+    }
+
+    data.forEach(user => {
+      const card = document.createElement("article");
+      card.style.padding = "14px";
+      card.style.marginTop = "12px";
+      card.style.border = "1px solid #555";
+      card.style.borderRadius = "8px";
+
+      const name = document.createElement("h4");
+      name.textContent = user.full_name || "Sans nom";
+
+      const email = document.createElement("p");
+      email.textContent = "Email : " + (user.email || "");
+
+      const phone = document.createElement("p");
+      phone.textContent = "Téléphone : " + (user.phone || "");
+
+      const role = document.createElement("p");
+      role.textContent = "Rôle actuel : " + user.role;
+
+      const select = document.createElement("select");
+
+      [
+        ["user", "User"],
+        ["moderator", "Moderator"],
+        ["admin", "Admin"]
+      ].forEach(([value, label]) => {
+        const option = document.createElement("option");
+        option.value = value;
+        option.textContent = label;
+        select.appendChild(option);
+      });
+
+      select.value = user.role;
+
+      const saveButton = document.createElement("button");
+      saveButton.type = "button";
+      saveButton.textContent = "Enregistrer le rôle";
+
+      saveButton.addEventListener("click", async () => {
+        saveButton.disabled = true;
+        message.textContent = "Modification en cours...";
+
+        const { error: updateError } = await db.rpc(
+          "tiger_set_user_role",
+          {
+            p_user_id: user.user_id,
+            p_role: select.value
+          }
+        );
+
+        saveButton.disabled = false;
+
+        if (updateError) {
+          message.textContent = "Erreur : " + updateError.message;
+          return;
+        }
+
+        message.textContent = "Rôle modifié avec succès.";
+        await loadOwnerUsers();
+      });
+
+      card.append(name, email, phone, role, select, saveButton);
+      userList.appendChild(card);
+    });
+  }
+
+  refreshButton.addEventListener("click", loadOwnerUsers);
+
+  await loadOwnerUsers();
+}
+
+// 22. INITIALIZE OWNER DASHBOARD
+db.auth.onAuthStateChange(() => {
+  setTimeout(() => {
+    prepareOwnerDashboard();
+  }, 0);
+});
+
+prepareOwnerDashboard();
+
