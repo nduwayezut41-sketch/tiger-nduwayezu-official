@@ -713,4 +713,116 @@ loadProducts();
 updateAccount();
 
 // Refresh conversations every 10 seconds
-setInterval(refreshChat, 10000);
+setInterval(refreshChat, 10000);// 19. SECURE EMAIL CHANGE
+function prepareEmailChangeInterface() {
+  const panel = el("userPanel");
+  if (!panel || el("tigerEmailChange")) return;
+
+  const section = document.createElement("section");
+  section.id = "tigerEmailChange";
+  section.style.marginTop = "25px";
+  section.style.padding = "18px";
+  section.style.border = "1px solid #d6ad45";
+  section.style.borderRadius = "10px";
+
+  const heading = document.createElement("h3");
+  heading.textContent = "Changer mon adresse e-mail";
+
+  const description = document.createElement("p");
+  description.textContent =
+    "Entrez votre nouvelle adresse e-mail. Un message de confirmation vous sera envoyé.";
+
+  const form = document.createElement("form");
+  form.id = "tigerEmailChangeForm";
+
+  const input = document.createElement("input");
+  input.id = "tigerNewEmail";
+  input.type = "email";
+  input.placeholder = "Nouvelle adresse e-mail";
+  input.required = true;
+  input.autocomplete = "email";
+  input.style.display = "block";
+  input.style.width = "100%";
+  input.style.padding = "12px";
+  input.style.marginBottom = "12px";
+  input.style.boxSizing = "border-box";
+
+  const button = document.createElement("button");
+  button.type = "submit";
+  button.textContent = "Envoyer la demande de changement";
+  button.style.padding = "12px";
+  button.style.background = "#d6ad45";
+  button.style.color = "#080808";
+  button.style.border = "0";
+  button.style.borderRadius = "7px";
+
+  const message = document.createElement("p");
+  message.id = "tigerEmailStatus";
+
+  form.append(input, button, message);
+  section.append(heading, description, form);
+  panel.appendChild(section);
+
+  form.addEventListener("submit", async event => {
+    event.preventDefault();
+
+    const newEmail = input.value.trim().toLowerCase();
+
+    if (!newEmail) {
+      status("tigerEmailStatus", "Entrez une adresse e-mail valide.", true);
+      return;
+    }
+
+    const { data: auth, error: authError } = await db.auth.getUser();
+
+    if (authError || !auth.user) {
+      status(
+        "tigerEmailStatus",
+        "Connectez-vous pour changer votre adresse e-mail.",
+        true
+      );
+      return;
+    }
+
+    if (newEmail === (auth.user.email || "").toLowerCase()) {
+      status(
+        "tigerEmailStatus",
+        "Cette adresse e-mail est déjà utilisée par votre compte.",
+        true
+      );
+      return;
+    }
+
+    button.disabled = true;
+    button.textContent = "Envoi en cours...";
+
+    const { error } = await db.auth.updateUser({
+      email: newEmail
+    });
+
+    button.disabled = false;
+    button.textContent = "Envoyer la demande de changement";
+
+    if (error) {
+      status("tigerEmailStatus", error.message, true);
+      return;
+    }
+
+    input.value = "";
+
+    status(
+      "tigerEmailStatus",
+      "Demande envoyée. Vérifiez votre ancienne et votre nouvelle boîte e-mail pour confirmer le changement."
+    );
+  });
+}
+
+// 20. INITIALIZE EMAIL CHANGE
+prepareEmailChangeInterface();
+
+// Also prepare the interface after login
+db.auth.onAuthStateChange(() => {
+  setTimeout(() => {
+    prepareEmailChangeInterface();
+  }, 0);
+});
