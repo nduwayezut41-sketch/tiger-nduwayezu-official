@@ -335,6 +335,7 @@ async function checkRole(userId) {
   );
 }
 
+
 /* 8. LOAD MARKETPLACE PRODUCTS */
 async function loadProducts() {
   const grid = el("productGrid");
@@ -342,11 +343,22 @@ async function loadProducts() {
 
   grid.textContent = "Chargement des annonces...";
 
-  const { data, error } = await db
+  let query = db
     .from("products")
-    .select("id,name,description,price,currency,location,image_urls,seller_id")
-    .eq("status", "published")
-    .order("created_at", { ascending: false });
+    .select("id,name,description,price,currency,location,image_urls,seller_id,status,created_at");
+
+  if (currentUserId) {
+    query = query.or(
+      `status.eq.published,seller_id.eq.${currentUserId}`
+    );
+  } else {
+    query = query.eq("status", "published");
+  }
+
+  const { data, error } = await query.order(
+    "created_at",
+    { ascending: false }
+  );
 
   if (error) {
     grid.textContent = "Erreur : " + error.message;
@@ -357,7 +369,7 @@ async function loadProducts() {
   displayProducts(allProducts);
 }
 
-/* 9. DISPLAY PRODUCTS + REPORT BUTTON + MARK AS SOLD */
+/* 9. DISPLAY PRODUCTS + SELL + RELIST + REPORT */
 function displayProducts(products) {
   const grid = el("productGrid");
   if (!grid) return;
@@ -365,11 +377,15 @@ function displayProducts(products) {
   grid.replaceChildren();
 
   if (!products || products.length === 0) {
-    grid.textContent = "Aucune annonce publiée pour le moment.";
+    grid.textContent = "Aucune annonce disponible.";
     return;
   }
 
   products.forEach(product => {
+    const isOwner =
+      currentUserId &&
+      product.seller_id === currentUserId;
+
     const card = document.createElement("article");
     card.className = "product-card";
 
@@ -382,7 +398,7 @@ function displayProducts(products) {
     }
 
     const title = document.createElement("h3");
-    title.textContent = product.name || "";
+    title.textContent = product.name || "Produit";
 
     const description = document.createElement("p");
     description.textContent = product.description || "";
@@ -397,48 +413,101 @@ function displayProducts(products) {
 
     card.append(title, description, price, location);
 
-    /* SELLER: MARK PRODUCT AS SOLD */
-    if (currentUserId && product.seller_id === currentUserId) {
-      const soldButton = document.createElement("button");
-      soldButton.type = "button";
-      soldButton.textContent = "Marquer comme vendu";
-      soldButton.style.marginTop = "10px";
+    /* SELLER STATUS */
+    if (isOwner) {
+      const productStatus = document.createElement("p");
+      productStatus.style.fontWeight = "bold";
 
-      soldButton.addEventListener("click", async () => {
-        const confirmed = confirm(
-          "Confirmez-vous que ce produit a été vendu ?"
-        );
+      const statusLabels = {
+        published: "En ligne",
+        pending: "En attente de validation",
+        sold: "Vendu",
+        rejected: "Refusé"
+      };
 
-        if (!confirmed) return;
+      productStatus.textContent =
+        "Statut : " +
+        (statusLabels[product.status] || product.status);
 
-        soldButton.disabled = true;
-        soldButton.textContent = "Enregistrement...";
+      card.appendChild(productStatus);
 
-        const { error } = await db.rpc(
-          "tiger_mark_product_sold",
-          { p_product_id: product.id }
-        );
+      /* MARK AS SOLD */
+      if (product.status === "published") {
+        const soldButton = document.createElement("button");
+        soldButton.type = "button";
+        soldButton.textContent = "Marquer comme vendu";
 
-        if (error) {
-          alert("Erreur : " + error.message);
-          soldButton.disabled = false;
-          soldButton.textContent = "Marquer comme vendu";
-          return;
-        }
+        soldButton.addEventListener("click", async () => {
+          if (!confirm("Confirmez-vous que ce produit a été vendu ?")) {
+            return;
+          }
 
-        alert("Produit marqué comme vendu avec succès.");
-        await loadProducts();
-      });
+          soldButton.disabled = true;
+          soldButton.textContent = "Enregistrement...";
 
-      card.appendChild(soldButton);
+          const { error } = await db.rpc(
+            "tiger_mark_product_sold",
+            { p_product_id: product.id }
+          );
+
+          if (error) {
+            alert("Erreur : " + error.message);
+            soldButton.disabled = false;
+            soldButton.textContent = "Marquer comme vendu";
+            return;
+          }
+
+          alert("Produit marqué comme vendu.");
+          await loadProducts();
+        });
+
+        card.appendChild(soldButton);
+      }
+
+      /* RELIST SOLD PRODUCT */
+      if (product.status === "sold") {
+        const relistButton = document.createElement("button");
+        relistButton.type = "button";
+        relistButton.textContent = "Remettre en vente";
+
+        relistButton.addEventListener("click", async () => {
+          if (!confirm(
+            "Voulez-vous soumettre à nouveau cette annonce pour validation ?"
+          )) {
+            return;
+          }
+
+          relistButton.disabled = true;
+          relistButton.textContent = "Soumission en cours...";
+
+          const { error } = await db.rpc(
+            "tiger_relist_sold_product",
+            { p_product_id: product.id }
+          );
+
+          if (error) {
+            alert("Erreur : " + error.message);
+            relistButton.disabled = false;
+            relistButton.textContent = "Remettre en vente";
+            return;
+          }
+
+          alert(
+            "Annonce soumise. Elle sera vérifiée par notre équipe avant sa remise en ligne."
+          );
+
+          await loadProducts();
+        });
+
+        card.appendChild(relistButton);
+      }
     }
 
-    /* OTHER USERS: REPORT PRODUCT */
-    if (currentUserId && product.seller_id !== currentUserId) {
+    /* REPORT OTHER SELLERS' PUBLISHED PRODUCTS */
+    if (!isOwner && product.status === "published" && currentUserId) {
       const reportButton = document.createElement("button");
       reportButton.type = "button";
       reportButton.textContent = "Signaler cette annonce";
-      reportButton.style.marginTop = "10px";
 
       reportButton.addEventListener("click", async () => {
         const { data: auth, error: authError } =
@@ -449,7 +518,7 @@ function displayProducts(products) {
           return;
         }
 
-        const reasonChoice = prompt(
+        const choice = prompt(
           "Choisissez le motif :\n" +
           "1 - Arnaque / fraude\n" +
           "2 - Contrefaçon\n" +
@@ -458,9 +527,9 @@ function displayProducts(products) {
           "5 - Autre"
         );
 
-        if (!reasonChoice) return;
+        if (!choice) return;
 
-        const reasonMap = {
+        const reasons = {
           "1": "scam",
           "2": "counterfeit",
           "3": "prohibited",
@@ -468,7 +537,7 @@ function displayProducts(products) {
           "5": "other"
         };
 
-        const reason = reasonMap[reasonChoice.trim()];
+        const reason = reasons[choice.trim()];
 
         if (!reason) {
           alert("Choix invalide.");
@@ -511,6 +580,7 @@ function displayProducts(products) {
     grid.appendChild(card);
   });
 }
+
 
 /* 10. PRODUCT SEARCH */
 el("productSearch")?.addEventListener("input", event => {
