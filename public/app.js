@@ -409,7 +409,6 @@ function displayProducts(products) {
 
 
 /* 9. DISPLAY PRODUCTS + REPORT BUTTON + MARK AS SOLD */
-
 function displayProducts(products) {
   const grid = el("productGrid");
   if (!grid) return;
@@ -449,12 +448,8 @@ function displayProducts(products) {
 
     card.append(title, description, price, location);
 
-    /* VENDEUR : MARQUER COMME VENDU */
-
-    if (
-      currentUserId &&
-      product.seller_id === currentUserId
-    ) {
+    /* SELLER: MARK PRODUCT AS SOLD */
+    if (currentUserId && product.seller_id === currentUserId) {
       const soldButton = document.createElement("button");
       soldButton.type = "button";
       soldButton.textContent = "Marquer comme vendu";
@@ -489,9 +484,8 @@ function displayProducts(products) {
       card.appendChild(soldButton);
     }
 
-    /* AUTRES UTILISATEURS : SIGNALER UNE ANNONCE */
-
-    if (product.seller_id !== currentUserId) {
+    /* OTHER USERS: REPORT PRODUCT */
+    if (currentUserId && product.seller_id !== currentUserId) {
       const reportButton = document.createElement("button");
       reportButton.type = "button";
       reportButton.textContent = "Signaler cette annonce";
@@ -565,7 +559,11 @@ function displayProducts(products) {
       card.appendChild(reportButton);
     }
 
+    grid.appendChild(card);
+  });
+}
 
+        
 /* 10. PRODUCT SEARCH */
 el("productSearch")?.addEventListener("input", event => {
   const query = event.target.value.toLowerCase().trim();
