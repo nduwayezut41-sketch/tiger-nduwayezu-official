@@ -1136,4 +1136,151 @@ db.auth.onAuthStateChange(() => {
 });
 
 prepareModerationDashboard();
+/* =========================================
+   24. TIGER PRODUCT REPORTS MODERATION
+========================================= */
+
+async function prepareReportsDashboard() {
+  const { data: { user } } = await db.auth.getUser();
+  if (!user) return;
+
+  const { data: profile } = await db
+    .from("profiles")
+    .select("role")
+    .eq("id", user.id)
+    .single();
+
+  if (!profile || !["owner", "admin", "moderator"].includes(profile.role)) {
+    return;
+  }
+
+  let panel = document.getElementById("tigerReportsPanel");
+
+  if (!panel) {
+    panel = document.createElement("section");
+    panel.id = "tigerReportsPanel";
+    panel.className = "moderation-panel";
+    panel.style.marginTop = "25px";
+    panel.innerHTML = `
+      <h2>Signalements des annonces</h2>
+      <button id="refreshTigerReports">Actualiser les signalements</button>
+      <div id="tigerReportsList"></div>
+    `;
+
+    const moderationPanel = document.getElementById("tigerModerationPanel");
+    const ownerPanel = document.getElementById("ownerDashboard");
+
+    (moderationPanel || ownerPanel || document.body).appendChild(panel);
+  }
+
+  document.getElementById("refreshTigerReports").onclick =
+    loadTigerReports;
+
+  await loadTigerReports();
+}
+
+async function loadTigerReports() {
+  const list = document.getElementById("tigerReportsList");
+  if (!list) return;
+
+  list.textContent = "Chargement des signalements...";
+
+  const { data, error } = await db.rpc(
+    "tiger_moderation_list_reports"
+  );
+
+  if (error) {
+    list.textContent = "Erreur : " + error.message;
+    return;
+  }
+
+  list.replaceChildren();
+
+  if (!data || data.length === 0) {
+    list.textContent = "Aucun signalement pour le moment.";
+    return;
+  }
+
+  const reasons = {
+    scam: "Arnaque / fraude",
+    counterfeit: "Contrefaçon",
+    prohibited: "Produit interdit",
+    misleading: "Annonce trompeuse",
+    other: "Autre"
+  };
+
+  const statuses = {
+    pending: "En attente",
+    reviewed: "Examiné",
+    dismissed: "Classé sans suite",
+    actioned: "Action prise"
+  };
+
+  data.forEach(report => {
+    const card = document.createElement("article");
+    card.className = "product-card";
+    card.style.margin = "12px 0";
+    card.style.padding = "15px";
+
+    const title = document.createElement("h3");
+    title.textContent = report.product_name || "Annonce";
+
+    const reporter = document.createElement("p");
+    reporter.textContent = "Signalé par : " + report.reporter_name;
+
+    const reason = document.createElement("p");
+    reason.textContent = "Motif : " + (reasons[report.reason] || report.reason);
+
+    const details = document.createElement("p");
+    details.textContent = "Détails : " + (report.details || "Aucun détail");
+
+    const status = document.createElement("p");
+    status.textContent = "Statut : " + (statuses[report.report_status] || report.report_status);
+
+    card.append(title, reporter, reason, details, status);
+
+    const actions = [
+      ["Examiné", "reviewed"],
+      ["Classer sans suite", "dismissed"],
+      ["Action prise", "actioned"]
+    ];
+
+    actions.forEach(([label, newStatus]) => {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.textContent = label;
+      button.style.margin = "5px";
+
+      button.onclick = async () => {
+        button.disabled = true;
+
+        const { error } = await db.rpc(
+          "tiger_moderation_update_report",
+          {
+            p_report_id: report.report_id,
+            p_new_status: newStatus
+          }
+        );
+
+        if (error) {
+          alert("Erreur : " + error.message);
+          button.disabled = false;
+          return;
+        }
+
+        await loadTigerReports();
+      };
+
+      card.appendChild(button);
+    });
+
+    list.appendChild(card);
+  });
+}
+
+prepareReportsDashboard();
+
+db.auth.onAuthStateChange(() => {
+  setTimeout(prepareReportsDashboard, 500);
+});
 
