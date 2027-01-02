@@ -1400,3 +1400,228 @@ prepareOwnerDashboard();
 prepareModerationDashboard();
 prepareReportsDashboard();
 prepareEmailChangeInterface();
+
+/* 24. TIGER SELLER DASHBOARD */
+async function prepareSellerDashboard() {
+  const panelParent = el("userPanel");
+  if (!panelParent) return;
+
+  let panel = el("tigerSellerDashboard");
+
+  if (!panel) {
+    panel = document.createElement("section");
+    panel.id = "tigerSellerDashboard";
+    panel.style.marginTop = "25px";
+    panel.style.padding = "18px";
+    panel.style.background = "#151515";
+    panel.style.border = "1px solid #d6ad45";
+    panel.style.borderRadius = "12px";
+    panelParent.appendChild(panel);
+  }
+
+  const { data: auth, error: authError } = await db.auth.getUser();
+
+  if (authError || !auth?.user) {
+    panel.hidden = true;
+    return;
+  }
+
+  panel.hidden = false;
+  panel.replaceChildren();
+
+  const heading = document.createElement("h3");
+  heading.textContent = "Mon espace vendeur";
+
+  const description = document.createElement("p");
+  description.textContent =
+    "Suivez vos annonces et vos ventes depuis un seul espace.";
+
+  const message = document.createElement("p");
+
+  const refreshButton = document.createElement("button");
+  refreshButton.type = "button";
+  refreshButton.textContent = "Actualiser mon espace";
+
+  const metrics = document.createElement("div");
+  metrics.style.display = "grid";
+  metrics.style.gridTemplateColumns =
+    "repeat(auto-fit, minmax(130px, 1fr))";
+  metrics.style.gap = "10px";
+  metrics.style.marginTop = "15px";
+
+  const productsHeading = document.createElement("h4");
+  productsHeading.textContent = "Mes annonces";
+
+  const productList = document.createElement("div");
+
+  panel.append(
+    heading,
+    description,
+    refreshButton,
+    message,
+    metrics,
+    productsHeading,
+    productList
+  );
+
+  function createMetric(label, value) {
+    const card = document.createElement("div");
+    card.style.padding = "14px";
+    card.style.background = "#222";
+    card.style.border = "1px solid #555";
+    card.style.borderRadius = "8px";
+
+    const number = document.createElement("h3");
+    number.textContent = String(value);
+    number.style.color = "#d6ad45";
+
+    const text = document.createElement("p");
+    text.textContent = label;
+
+    card.append(number, text);
+    return card;
+  }
+
+  async function loadSellerData() {
+    message.textContent = "Chargement de vos annonces...";
+    productList.replaceChildren();
+    metrics.replaceChildren();
+
+    const { data, error } = await db
+      .from("products")
+      .select(
+        "id,name,price,currency,status,location,created_at"
+      )
+      .eq("seller_id", auth.user.id)
+      .order("created_at", { ascending: false });
+
+    if (error) {
+      message.textContent = "Erreur : " + error.message;
+      return;
+    }
+
+    const products = data || [];
+
+    const total = products.length;
+    const published = products.filter(
+      p => p.status === "published"
+    ).length;
+    const pending = products.filter(
+      p => p.status === "pending"
+    ).length;
+    const sold = products.filter(
+      p => p.status === "sold"
+    ).length;
+    const rejected = products.filter(
+      p => p.status === "rejected"
+    ).length;
+
+    metrics.append(
+      createMetric("Total annonces", total),
+      createMetric("En ligne", published),
+      createMetric("En attente", pending),
+      createMetric("Vendus", sold),
+      createMetric("Refusés", rejected)
+    );
+
+    message.textContent =
+      "Vos statistiques ont été actualisées.";
+
+    if (products.length === 0) {
+      productList.textContent =
+        "Vous n'avez pas encore publié d'annonce.";
+      return;
+    }
+
+    const statusLabels = {
+      published: "En ligne",
+      pending: "En attente de validation",
+      sold: "Vendu",
+      rejected: "Refusé"
+    };
+
+    products.forEach(product => {
+      const card = document.createElement("article");
+      card.style.padding = "14px";
+      card.style.marginTop = "12px";
+      card.style.border = "1px solid #555";
+      card.style.borderRadius = "8px";
+
+      const name = document.createElement("h4");
+      name.textContent = product.name || "Produit";
+
+      const price = document.createElement("p");
+      price.textContent =
+        "Prix : " + product.price + " " +
+        (product.currency || "");
+
+      const location = document.createElement("p");
+      location.textContent =
+        "Localisation : " + (product.location || "Non précisée");
+
+      const statusText = document.createElement("p");
+      statusText.style.fontWeight = "bold";
+      statusText.style.color = "#d6ad45";
+      statusText.textContent =
+        "Statut : " +
+        (statusLabels[product.status] || product.status);
+
+      card.append(name, price, location, statusText);
+      productList.appendChild(card);
+    });
+
+    /* SALES VALUE SUMMARY */
+    const soldProducts = products.filter(
+      p => p.status === "sold"
+    );
+
+    const currencyTotals = {};
+
+    soldProducts.forEach(product => {
+      const currency = product.currency || "Devise inconnue";
+      currencyTotals[currency] =
+        (currencyTotals[currency] || 0) +
+        Number(product.price || 0);
+    });
+
+    const salesHeading = document.createElement("h4");
+    salesHeading.textContent =
+      "Valeur des annonces vendues (selon les prix affichés)";
+    productList.appendChild(salesHeading);
+
+    if (Object.keys(currencyTotals).length === 0) {
+      const noSales = document.createElement("p");
+      noSales.textContent = "Aucun produit vendu pour le moment.";
+      productList.appendChild(noSales);
+    } else {
+      Object.entries(currencyTotals).forEach(
+        ([currency, amount]) => {
+          const line = document.createElement("p");
+          line.textContent =
+            amount.toLocaleString() + " " + currency;
+          productList.appendChild(line);
+        }
+      );
+    }
+
+    const note = document.createElement("p");
+    note.style.fontSize = "13px";
+    note.textContent =
+      "Ces montants représentent la valeur des annonces marquées comme vendues, et non des paiements confirmés.";
+    productList.appendChild(note);
+  }
+
+  refreshButton.addEventListener("click", loadSellerData);
+
+  await loadSellerData();
+}
+
+/* INITIALIZE SELLER DASHBOARD */
+db.auth.onAuthStateChange(() => {
+  setTimeout(() => {
+    prepareSellerDashboard();
+  }, 500);
+});
+
+prepareSellerDashboard();
+
