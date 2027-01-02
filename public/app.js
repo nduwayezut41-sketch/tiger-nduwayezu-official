@@ -994,3 +994,146 @@ db.auth.onAuthStateChange(() => {
 
 prepareOwnerDashboard();
 
+
+/* 23. MARKETPLACE MODERATION DASHBOARD */
+
+async function prepareModerationDashboard() {
+  const section = el("administration");
+  if (!section) return;
+
+  let panel = el("tigerModerationDashboard");
+
+  if (!panel) {
+    panel = document.createElement("div");
+    panel.id = "tigerModerationDashboard";
+    panel.style.marginTop = "25px";
+    panel.style.padding = "18px";
+    panel.style.border = "1px solid #d6ad45";
+    panel.style.borderRadius = "12px";
+    panel.style.background = "#151515";
+    section.appendChild(panel);
+  }
+
+  const { data: auth } = await db.auth.getUser();
+
+  if (!auth?.user) {
+    panel.hidden = true;
+    return;
+  }
+
+  const { data: profile } = await db
+    .from("profiles")
+    .select("role")
+    .eq("id", auth.user.id)
+    .maybeSingle();
+
+  if (!profile || !["owner", "admin", "moderator"].includes(profile.role)) {
+    panel.hidden = true;
+    return;
+  }
+
+  panel.hidden = false;
+  panel.replaceChildren();
+
+  const heading = document.createElement("h3");
+  heading.textContent = "Modération du Marketplace";
+
+  const info = document.createElement("p");
+  info.textContent = "Contrôle des annonces et produits.";
+
+  const list = document.createElement("div");
+  const message = document.createElement("p");
+
+  const refresh = document.createElement("button");
+  refresh.textContent = "Actualiser les produits";
+
+  panel.append(heading, info, refresh, message, list);
+
+  async function loadProducts() {
+    list.textContent = "Chargement...";
+
+    const { data, error } = await db.rpc(
+      "tiger_moderation_list_products"
+    );
+
+    if (error) {
+      list.textContent = "Erreur : " + error.message;
+      return;
+    }
+
+    list.replaceChildren();
+
+    if (!data || data.length === 0) {
+      list.textContent = "Aucun produit trouvé.";
+      return;
+    }
+
+    data.forEach(product => {
+      const card = document.createElement("article");
+      card.style.padding = "14px";
+      card.style.marginTop = "12px";
+      card.style.border = "1px solid #555";
+      card.style.borderRadius = "8px";
+
+      const title = document.createElement("h4");
+      title.textContent = product.product_name || "Sans nom";
+
+      const seller = document.createElement("p");
+      seller.textContent = "Vendeur : " + product.seller_name;
+
+      const price = document.createElement("p");
+      price.textContent =
+        "Prix : " + product.price + " " + (product.currency || "");
+
+      const status = document.createElement("p");
+      status.textContent = "Statut : " + product.product_status;
+
+      const approve = document.createElement("button");
+      approve.textContent = "Publier";
+
+      const reject = document.createElement("button");
+      reject.textContent = "Rejeter";
+
+      async function updateStatus(newStatus) {
+        approve.disabled = true;
+        reject.disabled = true;
+        message.textContent = "Mise à jour...";
+
+        const { error } = await db.rpc(
+          "tiger_moderation_update_product",
+          {
+            p_product_id: product.product_id,
+            p_new_status: newStatus
+          }
+        );
+
+        approve.disabled = false;
+        reject.disabled = false;
+
+        if (error) {
+          message.textContent = "Erreur : " + error.message;
+          return;
+        }
+
+        message.textContent = "Statut mis à jour.";
+        await loadProducts();
+      }
+
+      approve.addEventListener("click", () => updateStatus("published"));
+      reject.addEventListener("click", () => updateStatus("rejected"));
+
+      card.append(title, seller, price, status, approve, reject);
+      list.appendChild(card);
+    });
+  }
+
+  refresh.addEventListener("click", loadProducts);
+  await loadProducts();
+}
+
+db.auth.onAuthStateChange(() => {
+  setTimeout(() => prepareModerationDashboard(), 0);
+});
+
+prepareModerationDashboard();
+
