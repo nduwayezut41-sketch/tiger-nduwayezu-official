@@ -357,7 +357,6 @@ async function loadProducts() {
   displayProducts(allProducts);
 }
 
-
 /* 9. DISPLAY PRODUCTS + REPORT BUTTON + MARK AS SOLD */
 function displayProducts(products) {
   const grid = el("productGrid");
@@ -513,7 +512,6 @@ function displayProducts(products) {
   });
 }
 
-        
 /* 10. PRODUCT SEARCH */
 el("productSearch")?.addEventListener("input", event => {
   const query = event.target.value.toLowerCase().trim();
