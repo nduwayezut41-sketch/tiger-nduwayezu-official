@@ -406,12 +406,99 @@ function displayProducts(products) {
         const { data: auth } = await db.auth.getUser();
 
         if (!auth?.user) {
+
+/* 9. DISPLAY PRODUCTS + REPORT BUTTON + MARK AS SOLD */
+function displayProducts(products) {
+  const grid = el("productGrid");
+  if (!grid) return;
+
+  grid.replaceChildren();
+
+  if (!products.length) {
+    grid.textContent = "Aucune annonce publiée pour le moment.";
+    return;
+  }
+
+  products.forEach(product => {
+    const card = document.createElement("article");
+    card.className = "product-card";
+
+    if (product.image_urls?.length) {
+      const image = document.createElement("img");
+      image.src = product.image_urls[0];
+      image.alt = product.name;
+      image.loading = "lazy";
+      card.appendChild(image);
+    }
+
+    const title = document.createElement("h3");
+    title.textContent = product.name;
+
+    const description = document.createElement("p");
+    description.textContent = product.description || "";
+
+    const price = document.createElement("p");
+    price.className = "price";
+    price.textContent = `${product.price} ${product.currency || ""}`;
+
+    const location = document.createElement("p");
+    location.textContent = product.location || "";
+
+    card.append(title, description, price, location);
+
+    /* SELLER: MARK PRODUCT AS SOLD */
+    if (product.seller_id === currentUserId) {
+      const soldButton = document.createElement("button");
+      soldButton.type = "button";
+      soldButton.textContent = "Marquer comme vendu";
+      soldButton.style.marginTop = "10px";
+
+      soldButton.addEventListener("click", async () => {
+        const confirmed = confirm(
+          "Confirmez-vous que ce produit a été vendu ?"
+        );
+
+        if (!confirmed) return;
+
+        soldButton.disabled = true;
+        soldButton.textContent = "Enregistrement...";
+
+        const { error } = await db.rpc(
+          "tiger_mark_product_sold",
+          { p_product_id: product.id }
+        );
+
+        if (error) {
+          alert("Erreur : " + error.message);
+          soldButton.disabled = false;
+          soldButton.textContent = "Marquer comme vendu";
+          return;
+        }
+
+        alert("Produit marqué comme vendu avec succès.");
+        await loadProducts();
+      });
+
+      card.appendChild(soldButton);
+    }
+
+    /* REPORT BUTTON FOR OTHER USERS */
+    if (product.seller_id !== currentUserId) {
+      const reportButton = document.createElement("button");
+      reportButton.type = "button";
+      reportButton.textContent = "Signaler cette annonce";
+      reportButton.style.marginTop = "10px";
+
+      reportButton.addEventListener("click", async () => {
+        const { data: auth } = await db.auth.getUser();
+
+        if (!auth?.user) {
           alert("Connectez-vous pour signaler cette annonce.");
           return;
         }
 
         const reasonChoice = prompt(
-          "Choisissez le motif en entrant le numéro :\n" +
+          "Choisissez le motif :\n" +
           "1 - Arnaque / fraude\n" +
           "2 - Contrefaçon\n" +
           "3 - Produit interdit\n" +
@@ -432,7 +519,7 @@ function displayProducts(products) {
         const reason = reasonMap[reasonChoice.trim()];
 
         if (!reason) {
-          alert("Choix invalide. Veuillez réessayer.");
+          alert("Choix invalide.");
           return;
         }
 
@@ -447,11 +534,14 @@ function displayProducts(products) {
 
         reportButton.disabled = true;
 
-        const { error } = await db.rpc("tiger_submit_product_report", {
-          p_product_id: product.id,
-          p_reason: reason,
-          p_details: details || null
-        });
+        const { error } = await db.rpc(
+          "tiger_submit_product_report",
+          {
+            p_product_id: product.id,
+            p_reason: reason,
+            p_details: details || null
+          }
+        );
 
         reportButton.disabled = false;
 
