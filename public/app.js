@@ -1,5 +1,6 @@
 /* TIGER NDUWAYEZU OFFICIAL
-   AUTHENTICATION + MARKETPLACE + PRIVATE CHAT + PROFILE
+   AUTHENTICATION + MARKETPLACE + PRIVATE CHAT
+   PROFILE + OWNER + MODERATION + REPORTS
 */
 
 const db = window.supabase.createClient(
@@ -16,12 +17,11 @@ function status(id, message, error = false) {
   node.style.color = error ? "#ff7777" : "#d6ad45";
 }
 
-// VARIABLES
 let allProducts = [];
 let activeConversation = null;
 let currentUserId = null;
 
-// 1. CREATE ACCOUNT
+/* 1. CREATE ACCOUNT */
 el("signupForm")?.addEventListener("submit", async event => {
   event.preventDefault();
   status("signupStatus", "Création du compte...");
@@ -35,10 +35,7 @@ el("signupForm")?.addEventListener("submit", async event => {
     email,
     password,
     options: {
-      data: {
-        full_name: fullName,
-        phone: phone
-      }
+      data: { full_name: fullName, phone }
     }
   });
 
@@ -58,7 +55,7 @@ el("signupForm")?.addEventListener("submit", async event => {
   await updateAccount();
 });
 
-// 2. LOGIN
+/* 2. LOGIN */
 el("loginForm")?.addEventListener("submit", async event => {
   event.preventDefault();
   status("loginStatus", "Connexion...");
@@ -83,7 +80,7 @@ el("loginForm")?.addEventListener("submit", async event => {
   await loadProducts();
 });
 
-// 3. ACCOUNT DISPLAY
+/* 3. ACCOUNT DISPLAY */
 async function updateAccount() {
   const { data, error } = await db.auth.getUser();
 
@@ -94,44 +91,46 @@ async function updateAccount() {
 
   const user = data.user;
 
-  if (el("userPanel")) {
-    el("userPanel").hidden = !user;
-  }
-
-  if (el("accountForms")) {
-    el("accountForms").hidden = !!user;
-  }
+  if (el("userPanel")) el("userPanel").hidden = !user;
+  if (el("accountForms")) el("accountForms").hidden = !!user;
 
   if (user) {
     currentUserId = user.id;
 
-    if (el("userEmail")) {
-      el("userEmail").textContent = user.email;
-    }
+    if (el("userEmail")) el("userEmail").textContent = user.email;
 
     status("adminStatus", "Compte connecté. Vérification des autorisations...");
 
     await loadProfile(user);
     await checkRole(user.id);
     await loadConversations();
+    await prepareOwnerDashboard();
+    await prepareModerationDashboard();
+    await prepareReportsDashboard();
+    prepareEmailChangeInterface();
 
   } else {
     currentUserId = null;
     activeConversation = null;
 
-    if (el("messageList")) {
-      el("messageList").replaceChildren();
-    }
-
+    if (el("messageList")) el("messageList").replaceChildren();
     if (el("tigerConversationList")) {
       el("tigerConversationList").replaceChildren();
     }
 
     status("adminStatus", "Connectez-vous pour accéder aux fonctions autorisées.");
+
+    [
+      "tigerOwnerDashboard",
+      "tigerModerationDashboard",
+      "tigerReportsPanel"
+    ].forEach(id => {
+      if (el(id)) el(id).hidden = true;
+    });
   }
 }
 
-// 4. LOAD PROFILE
+/* 4. LOAD PROFILE */
 async function loadProfile(user) {
   const { data, error } = await db
     .from("profiles")
@@ -145,11 +144,7 @@ async function loadProfile(user) {
   }
 
   if (!data) {
-    status(
-      "profileStatus",
-      "Profil introuvable. Veuillez contacter l'administrateur.",
-      true
-    );
+    status("profileStatus", "Profil introuvable. Contactez l'administrateur.", true);
     return;
   }
 
@@ -158,18 +153,15 @@ async function loadProfile(user) {
 
   if (el("profileName")) el("profileName").value = name;
   if (el("profilePhone")) el("profilePhone").value = phone;
-
   if (el("profileDisplayName")) {
     el("profileDisplayName").textContent = name || "Utilisateur";
   }
-
   if (el("profileDisplayPhone")) {
     el("profileDisplayPhone").textContent = phone;
   }
 
   if (el("profileAvatar") && data.avatar_url) {
     const avatar = el("profileAvatar");
-
     if (avatar.tagName === "IMG") {
       avatar.src = data.avatar_url;
     } else {
@@ -182,10 +174,9 @@ async function loadProfile(user) {
   status("profileStatus", "Profil chargé.");
 }
 
-// 5. UPDATE PROFILE AND UPLOAD PHOTO
+/* 5. UPDATE PROFILE AND PHOTO */
 el("profileForm")?.addEventListener("submit", async event => {
   event.preventDefault();
-
   status("profileStatus", "Enregistrement du profil...");
 
   const { data: auth, error: authError } = await db.auth.getUser();
@@ -204,9 +195,6 @@ el("profileForm")?.addEventListener("submit", async event => {
     return;
   }
 
-  let avatarUrl = null;
-
-  // Keep the existing photo if no new photo is selected
   const { data: oldProfile, error: profileReadError } = await db
     .from("profiles")
     .select("avatar_url")
@@ -218,9 +206,7 @@ el("profileForm")?.addEventListener("submit", async event => {
     return;
   }
 
-  avatarUrl = oldProfile?.avatar_url || null;
-
-  // Upload a new photo if selected
+  let avatarUrl = oldProfile?.avatar_url || null;
   const file = el("profileImageFile")?.files?.[0];
 
   if (file) {
@@ -262,7 +248,7 @@ el("profileForm")?.addEventListener("submit", async event => {
     .from("profiles")
     .update({
       full_name: fullName,
-      phone: phone,
+      phone,
       avatar_url: avatarUrl
     })
     .eq("id", user.id)
@@ -275,43 +261,31 @@ el("profileForm")?.addEventListener("submit", async event => {
   }
 
   if (!updatedProfile) {
-    status(
-      "profileStatus",
-      "Profil non mis à jour. Vérifiez que votre profil existe.",
-      true
-    );
+    status("profileStatus", "Profil non mis à jour. Vérifiez votre profil.", true);
     return;
   }
 
-  // Update the user's account information too
   const { error: metadataError } = await db.auth.updateUser({
-    data: {
-      full_name: fullName,
-      phone: phone
-    }
+    data: { full_name: fullName, phone }
   });
 
-  if (metadataError) {
-    status(
-      "profileStatus",
-      "Profil enregistré, mais synchronisation du compte : " + metadataError.message,
-      true
-    );
-  } else {
-    status("profileStatus", "Profil et photo enregistrés avec succès.");
-  }
+  status(
+    "profileStatus",
+    metadataError
+      ? "Profil enregistré, mais synchronisation du compte : " + metadataError.message
+      : "Profil et photo enregistrés avec succès.",
+    !!metadataError
+  );
 
   if (el("profileDisplayName")) {
     el("profileDisplayName").textContent = fullName;
   }
-
   if (el("profileDisplayPhone")) {
     el("profileDisplayPhone").textContent = phone;
   }
 
   if (el("profileAvatar") && avatarUrl) {
     const avatar = el("profileAvatar");
-
     if (avatar.tagName === "IMG") {
       avatar.src = avatarUrl;
     } else {
@@ -321,12 +295,10 @@ el("profileForm")?.addEventListener("submit", async event => {
     }
   }
 
-  if (el("profileImageFile")) {
-    el("profileImageFile").value = "";
-  }
+  if (el("profileImageFile")) el("profileImageFile").value = "";
 });
 
-// 6. LOGOUT
+/* 6. LOGOUT */
 el("logoutButton")?.addEventListener("click", async () => {
   const { error } = await db.auth.signOut();
 
@@ -337,11 +309,10 @@ el("logoutButton")?.addEventListener("click", async () => {
 
   await updateAccount();
   await loadProducts();
-
   status("loginStatus", "Vous êtes déconnecté.");
 });
 
-// 7. CHECK USER ROLE
+/* 7. CHECK USER ROLE */
 async function checkRole(userId) {
   const { data, error } = await db
     .from("profiles")
@@ -356,14 +327,15 @@ async function checkRole(userId) {
 
   const role = data?.role || "user";
 
-  if (["owner", "admin", "moderator"].includes(role)) {
-    status("adminStatus", "Rôle actuel : " + role);
-  } else {
-    status("adminStatus", "Votre compte est un compte utilisateur standard.");
-  }
+  status(
+    "adminStatus",
+    ["owner", "admin", "moderator"].includes(role)
+      ? "Rôle actuel : " + role
+      : "Votre compte est un compte utilisateur standard."
+  );
 }
 
-// 8. LOAD MARKETPLACE PRODUCTS
+/* 8. LOAD MARKETPLACE PRODUCTS */
 async function loadProducts() {
   const grid = el("productGrid");
   if (!grid) return;
@@ -372,7 +344,7 @@ async function loadProducts() {
 
   const { data, error } = await db
     .from("products")
-    .select("id,name,description,price,currency,location,image_urls")
+    .select("id,name,description,price,currency,location,image_urls,seller_id")
     .eq("status", "published")
     .order("created_at", { ascending: false });
 
@@ -385,7 +357,7 @@ async function loadProducts() {
   displayProducts(allProducts);
 }
 
-// 9. DISPLAY PRODUCTS
+/* 9. DISPLAY PRODUCTS + REPORT BUTTON */
 function displayProducts(products) {
   const grid = el("productGrid");
   if (!grid) return;
@@ -423,11 +395,82 @@ function displayProducts(products) {
     location.textContent = product.location || "";
 
     card.append(title, description, price, location);
+
+    if (product.seller_id !== currentUserId) {
+      const reportButton = document.createElement("button");
+      reportButton.type = "button";
+      reportButton.textContent = "Signaler cette annonce";
+      reportButton.style.marginTop = "10px";
+
+      reportButton.addEventListener("click", async () => {
+        const { data: auth } = await db.auth.getUser();
+
+        if (!auth?.user) {
+          alert("Connectez-vous pour signaler cette annonce.");
+          return;
+        }
+
+        const reasonChoice = prompt(
+          "Choisissez le motif en entrant le numéro :\n" +
+          "1 - Arnaque / fraude\n" +
+          "2 - Contrefaçon\n" +
+          "3 - Produit interdit\n" +
+          "4 - Annonce trompeuse\n" +
+          "5 - Autre"
+        );
+
+        if (!reasonChoice) return;
+
+        const reasonMap = {
+          "1": "scam",
+          "2": "counterfeit",
+          "3": "prohibited",
+          "4": "misleading",
+          "5": "other"
+        };
+
+        const reason = reasonMap[reasonChoice.trim()];
+
+        if (!reason) {
+          alert("Choix invalide. Veuillez réessayer.");
+          return;
+        }
+
+        const details = prompt(
+          "Précisez votre signalement (facultatif, 1000 caractères maximum) :"
+        );
+
+        if (details && details.length > 1000) {
+          alert("Votre description dépasse 1000 caractères.");
+          return;
+        }
+
+        reportButton.disabled = true;
+
+        const { error } = await db.rpc("tiger_submit_product_report", {
+          p_product_id: product.id,
+          p_reason: reason,
+          p_details: details || null
+        });
+
+        reportButton.disabled = false;
+
+        if (error) {
+          alert("Erreur : " + error.message);
+          return;
+        }
+
+        alert("Votre signalement a été envoyé avec succès.");
+      });
+
+      card.appendChild(reportButton);
+    }
+
     grid.appendChild(card);
   });
 }
 
-// 10. PRODUCT SEARCH
+/* 10. PRODUCT SEARCH */
 el("productSearch")?.addEventListener("input", event => {
   const query = event.target.value.toLowerCase().trim();
 
@@ -444,10 +487,9 @@ el("productSearch")?.addEventListener("input", event => {
   );
 });
 
-// 11. PUBLISH PRODUCT
+/* 11. PUBLISH PRODUCT */
 el("productForm")?.addEventListener("submit", async event => {
   event.preventDefault();
-
   status("productStatusMessage", "Publication en cours...");
 
   const { data: auth, error: authError } = await db.auth.getUser();
@@ -481,14 +523,12 @@ el("productForm")?.addEventListener("submit", async event => {
 
   status("productStatusMessage", "Annonce publiée avec succès.");
   el("productForm").reset();
-
   await loadProducts();
 });
 
-// 12. PREPARE PRIVATE CHAT
+/* 12. PREPARE PRIVATE CHAT */
 function prepareChatInterface() {
   const chatForm = el("chatForm");
-
   if (!chatForm || el("tigerConversationList")) return;
 
   const heading = document.createElement("h3");
@@ -502,7 +542,7 @@ function prepareChatInterface() {
   chatForm.parentNode.insertBefore(list, chatForm);
 }
 
-// 13. LOAD USER CONVERSATIONS
+/* 13. LOAD USER CONVERSATIONS */
 async function loadConversations() {
   prepareChatInterface();
 
@@ -510,7 +550,6 @@ async function loadConversations() {
   if (!list) return;
 
   const { data: auth, error: authError } = await db.auth.getUser();
-
   if (authError || !auth.user) return;
 
   currentUserId = auth.user.id;
@@ -565,7 +604,7 @@ async function loadConversations() {
   }
 }
 
-// 14. SELECT A CONVERSATION
+/* 14. SELECT A CONVERSATION */
 async function selectConversation(conversationId) {
   activeConversation = conversationId;
 
@@ -591,10 +630,9 @@ async function selectConversation(conversationId) {
   await loadMessages();
 }
 
-// 15. SEND PRIVATE MESSAGE
+/* 15. SEND PRIVATE MESSAGE */
 el("chatForm")?.addEventListener("submit", async event => {
   event.preventDefault();
-
   status("chatStatus", "Envoi en cours...");
 
   const { data: auth, error: authError } = await db.auth.getUser();
@@ -637,7 +675,7 @@ el("chatForm")?.addEventListener("submit", async event => {
   const { error } = await db.from("messages").insert({
     conversation_id: conversationId,
     sender_id: auth.user.id,
-    body: body
+    body
   });
 
   if (error) {
@@ -652,7 +690,7 @@ el("chatForm")?.addEventListener("submit", async event => {
   await loadMessages();
 });
 
-// 16. LOAD MESSAGES
+/* 16. LOAD MESSAGES */
 async function loadMessages() {
   if (!activeConversation) return;
 
@@ -693,13 +731,13 @@ async function loadMessages() {
   });
 }
 
-// 17. REFRESH CHAT
+/* 17. REFRESH CHAT */
 async function refreshChat() {
   if (!currentUserId) return;
   await loadConversations();
 }
 
-// 18. INITIALIZE WEBSITE
+/* 18. INITIALIZE WEBSITE */
 prepareChatInterface();
 
 db.auth.onAuthStateChange(() => {
@@ -711,10 +749,9 @@ db.auth.onAuthStateChange(() => {
 
 loadProducts();
 updateAccount();
-
-// Refresh conversations every 10 seconds
 setInterval(refreshChat, 10000);
-// 19. SECURE EMAIL CHANGE
+
+/* 19. EMAIL CHANGE INTERFACE */
 function prepareEmailChangeInterface() {
   const panel = el("userPanel");
   if (!panel || el("tigerEmailChange")) return;
@@ -777,29 +814,19 @@ function prepareEmailChangeInterface() {
     const { data: auth, error: authError } = await db.auth.getUser();
 
     if (authError || !auth.user) {
-      status(
-        "tigerEmailStatus",
-        "Connectez-vous pour changer votre adresse e-mail.",
-        true
-      );
+      status("tigerEmailStatus", "Connectez-vous pour changer votre adresse e-mail.", true);
       return;
     }
 
     if (newEmail === (auth.user.email || "").toLowerCase()) {
-      status(
-        "tigerEmailStatus",
-        "Cette adresse e-mail est déjà utilisée par votre compte.",
-        true
-      );
+      status("tigerEmailStatus", "Cette adresse e-mail est déjà utilisée.", true);
       return;
     }
 
     button.disabled = true;
     button.textContent = "Envoi en cours...";
 
-    const { error } = await db.auth.updateUser({
-      email: newEmail
-    });
+    const { error } = await db.auth.updateUser({ email: newEmail });
 
     button.disabled = false;
     button.textContent = "Envoyer la demande de changement";
@@ -810,27 +837,14 @@ function prepareEmailChangeInterface() {
     }
 
     input.value = "";
-
     status(
       "tigerEmailStatus",
-      "Demande envoyée. Vérifiez votre ancienne et votre nouvelle boîte e-mail pour confirmer le changement."
+      "Demande envoyée. Vérifiez votre ancienne et votre nouvelle boîte e-mail."
     );
   });
 }
 
-// 20. INITIALIZE EMAIL CHANGE
-prepareEmailChangeInterface();
-
-// Also prepare the interface after login
-db.auth.onAuthStateChange(() => {
-  setTimeout(() => {
-    prepareEmailChangeInterface();
-  }, 0);
-});
-
-
-/* 21. OWNER DASHBOARD */
-
+/* 20. OWNER DASHBOARD */
 async function prepareOwnerDashboard() {
   const adminSection = el("administration");
   if (!adminSection) return;
@@ -886,21 +900,13 @@ async function prepareOwnerDashboard() {
   const userList = document.createElement("div");
   userList.id = "tigerOwnerUserList";
 
-  dashboard.append(
-    heading,
-    description,
-    refreshButton,
-    message,
-    userList
-  );
+  dashboard.append(heading, description, refreshButton, message, userList);
 
   async function loadOwnerUsers() {
     userList.textContent = "Chargement des utilisateurs...";
     message.textContent = "";
 
-    const { data, error } = await db.rpc(
-      "tiger_owner_list_users"
-    );
+    const { data, error } = await db.rpc("tiger_owner_list_users");
 
     if (error) {
       userList.textContent = "Erreur : " + error.message;
@@ -981,22 +987,10 @@ async function prepareOwnerDashboard() {
   }
 
   refreshButton.addEventListener("click", loadOwnerUsers);
-
   await loadOwnerUsers();
 }
 
-// 22. INITIALIZE OWNER DASHBOARD
-db.auth.onAuthStateChange(() => {
-  setTimeout(() => {
-    prepareOwnerDashboard();
-  }, 0);
-});
-
-prepareOwnerDashboard();
-
-
-/* 23. MARKETPLACE MODERATION DASHBOARD */
-
+/* 21. MARKETPLACE MODERATION DASHBOARD */
 async function prepareModerationDashboard() {
   const section = el("administration");
   if (!section) return;
@@ -1049,12 +1043,10 @@ async function prepareModerationDashboard() {
 
   panel.append(heading, info, refresh, message, list);
 
-  async function loadProducts() {
+  async function loadModerationProducts() {
     list.textContent = "Chargement...";
 
-    const { data, error } = await db.rpc(
-      "tiger_moderation_list_products"
-    );
+    const { data, error } = await db.rpc("tiger_moderation_list_products");
 
     if (error) {
       list.textContent = "Erreur : " + error.message;
@@ -1085,8 +1077,8 @@ async function prepareModerationDashboard() {
       price.textContent =
         "Prix : " + product.price + " " + (product.currency || "");
 
-      const status = document.createElement("p");
-      status.textContent = "Statut : " + product.product_status;
+      const productStatus = document.createElement("p");
+      productStatus.textContent = "Statut : " + product.product_status;
 
       const approve = document.createElement("button");
       approve.textContent = "Publier";
@@ -1094,7 +1086,7 @@ async function prepareModerationDashboard() {
       const reject = document.createElement("button");
       reject.textContent = "Rejeter";
 
-      async function updateStatus(newStatus) {
+      async function updateProductStatus(newStatus) {
         approve.disabled = true;
         reject.disabled = true;
         message.textContent = "Mise à jour...";
@@ -1116,171 +1108,183 @@ async function prepareModerationDashboard() {
         }
 
         message.textContent = "Statut mis à jour.";
+        await loadModerationProducts();
         await loadProducts();
       }
 
-      approve.addEventListener("click", () => updateStatus("published"));
-      reject.addEventListener("click", () => updateStatus("rejected"));
+      approve.addEventListener("click", () => updateProductStatus("published"));
+      reject.addEventListener("click", () => updateProductStatus("rejected"));
 
-      card.append(title, seller, price, status, approve, reject);
+      card.append(title, seller, price, productStatus, approve, reject);
       list.appendChild(card);
     });
   }
 
-  refresh.addEventListener("click", loadProducts);
-  await loadProducts();
+  refresh.addEventListener("click", loadModerationProducts);
+  await loadModerationProducts();
 }
 
-db.auth.onAuthStateChange(() => {
-  setTimeout(() => prepareModerationDashboard(), 0);
-});
-
-prepareModerationDashboard();
-/* =========================================
-   24. TIGER PRODUCT REPORTS MODERATION
-========================================= */
-
+/* 22. PRODUCT REPORTS DASHBOARD */
 async function prepareReportsDashboard() {
-  const { data: { user } } = await db.auth.getUser();
-  if (!user) return;
+  const section = el("administration");
+  if (!section) return;
+
+  const { data: auth } = await db.auth.getUser();
+
+  if (!auth?.user) return;
 
   const { data: profile } = await db
     .from("profiles")
     .select("role")
-    .eq("id", user.id)
-    .single();
+    .eq("id", auth.user.id)
+    .maybeSingle();
 
   if (!profile || !["owner", "admin", "moderator"].includes(profile.role)) {
     return;
   }
 
-  let panel = document.getElementById("tigerReportsPanel");
+  let panel = el("tigerReportsPanel");
 
   if (!panel) {
     panel = document.createElement("section");
     panel.id = "tigerReportsPanel";
-    panel.className = "moderation-panel";
     panel.style.marginTop = "25px";
-    panel.innerHTML = `
-      <h2>Signalements des annonces</h2>
-      <button id="refreshTigerReports">Actualiser les signalements</button>
-      <div id="tigerReportsList"></div>
-    `;
-
-    const moderationPanel = document.getElementById("tigerModerationPanel");
-    const ownerPanel = document.getElementById("ownerDashboard");
-
-    (moderationPanel || ownerPanel || document.body).appendChild(panel);
+    panel.style.padding = "18px";
+    panel.style.border = "1px solid #d6ad45";
+    panel.style.borderRadius = "12px";
+    panel.style.background = "#151515";
+    section.appendChild(panel);
   }
 
-  document.getElementById("refreshTigerReports").onclick =
-    loadTigerReports;
+  panel.hidden = false;
+  panel.replaceChildren();
 
+  const heading = document.createElement("h3");
+  heading.textContent = "Signalements des annonces";
+
+  const refresh = document.createElement("button");
+  refresh.type = "button";
+  refresh.textContent = "Actualiser les signalements";
+
+  const message = document.createElement("p");
+  const list = document.createElement("div");
+
+  panel.append(heading, refresh, message, list);
+
+  async function loadTigerReports() {
+    list.textContent = "Chargement des signalements...";
+    message.textContent = "";
+
+    const { data, error } = await db.rpc("tiger_moderation_list_reports");
+
+    if (error) {
+      list.textContent = "Erreur : " + error.message;
+      return;
+    }
+
+    list.replaceChildren();
+
+    if (!data || data.length === 0) {
+      list.textContent = "Aucun signalement pour le moment.";
+      return;
+    }
+
+    const reasons = {
+      scam: "Arnaque / fraude",
+      counterfeit: "Contrefaçon",
+      prohibited: "Produit interdit",
+      misleading: "Annonce trompeuse",
+      other: "Autre"
+    };
+
+    const statuses = {
+      pending: "En attente",
+      reviewed: "Examiné",
+      dismissed: "Classé sans suite",
+      actioned: "Action prise"
+    };
+
+    data.forEach(report => {
+      const card = document.createElement("article");
+      card.style.padding = "14px";
+      card.style.marginTop = "12px";
+      card.style.border = "1px solid #555";
+      card.style.borderRadius = "8px";
+
+      const title = document.createElement("h4");
+      title.textContent = report.product_name || "Annonce";
+
+      const reporter = document.createElement("p");
+      reporter.textContent = "Signalé par : " + report.reporter_name;
+
+      const reason = document.createElement("p");
+      reason.textContent = "Motif : " + (reasons[report.reason] || report.reason);
+
+      const details = document.createElement("p");
+      details.textContent = "Détails : " + (report.details || "Aucun détail");
+
+      const reportStatus = document.createElement("p");
+      reportStatus.textContent =
+        "Statut : " + (statuses[report.report_status] || report.report_status);
+
+      card.append(title, reporter, reason, details, reportStatus);
+
+      const actions = [
+        ["Examiné", "reviewed"],
+        ["Classer sans suite", "dismissed"],
+        ["Action prise", "actioned"]
+      ];
+
+      actions.forEach(([label, newStatus]) => {
+        const button = document.createElement("button");
+        button.type = "button";
+        button.textContent = label;
+        button.style.margin = "5px";
+
+        button.addEventListener("click", async () => {
+          button.disabled = true;
+          message.textContent = "Mise à jour du signalement...";
+
+          const { error } = await db.rpc(
+            "tiger_moderation_update_report",
+            {
+              p_report_id: report.report_id,
+              p_new_status: newStatus
+            }
+          );
+
+          if (error) {
+            message.textContent = "Erreur : " + error.message;
+            button.disabled = false;
+            return;
+          }
+
+          message.textContent = "Statut du signalement mis à jour.";
+          await loadTigerReports();
+        });
+
+        card.appendChild(button);
+      });
+
+      list.appendChild(card);
+    });
+  }
+
+  refresh.addEventListener("click", loadTigerReports);
   await loadTigerReports();
 }
 
-async function loadTigerReports() {
-  const list = document.getElementById("tigerReportsList");
-  if (!list) return;
-
-  list.textContent = "Chargement des signalements...";
-
-  const { data, error } = await db.rpc(
-    "tiger_moderation_list_reports"
-  );
-
-  if (error) {
-    list.textContent = "Erreur : " + error.message;
-    return;
-  }
-
-  list.replaceChildren();
-
-  if (!data || data.length === 0) {
-    list.textContent = "Aucun signalement pour le moment.";
-    return;
-  }
-
-  const reasons = {
-    scam: "Arnaque / fraude",
-    counterfeit: "Contrefaçon",
-    prohibited: "Produit interdit",
-    misleading: "Annonce trompeuse",
-    other: "Autre"
-  };
-
-  const statuses = {
-    pending: "En attente",
-    reviewed: "Examiné",
-    dismissed: "Classé sans suite",
-    actioned: "Action prise"
-  };
-
-  data.forEach(report => {
-    const card = document.createElement("article");
-    card.className = "product-card";
-    card.style.margin = "12px 0";
-    card.style.padding = "15px";
-
-    const title = document.createElement("h3");
-    title.textContent = report.product_name || "Annonce";
-
-    const reporter = document.createElement("p");
-    reporter.textContent = "Signalé par : " + report.reporter_name;
-
-    const reason = document.createElement("p");
-    reason.textContent = "Motif : " + (reasons[report.reason] || report.reason);
-
-    const details = document.createElement("p");
-    details.textContent = "Détails : " + (report.details || "Aucun détail");
-
-    const status = document.createElement("p");
-    status.textContent = "Statut : " + (statuses[report.report_status] || report.report_status);
-
-    card.append(title, reporter, reason, details, status);
-
-    const actions = [
-      ["Examiné", "reviewed"],
-      ["Classer sans suite", "dismissed"],
-      ["Action prise", "actioned"]
-    ];
-
-    actions.forEach(([label, newStatus]) => {
-      const button = document.createElement("button");
-      button.type = "button";
-      button.textContent = label;
-      button.style.margin = "5px";
-
-      button.onclick = async () => {
-        button.disabled = true;
-
-        const { error } = await db.rpc(
-          "tiger_moderation_update_report",
-          {
-            p_report_id: report.report_id,
-            p_new_status: newStatus
-          }
-        );
-
-        if (error) {
-          alert("Erreur : " + error.message);
-          button.disabled = false;
-          return;
-        }
-
-        await loadTigerReports();
-      };
-
-      card.appendChild(button);
-    });
-
-    list.appendChild(card);
-  });
-}
-
-prepareReportsDashboard();
-
+/* 23. INITIALIZE DASHBOARDS AFTER LOGIN */
 db.auth.onAuthStateChange(() => {
-  setTimeout(prepareReportsDashboard, 500);
+  setTimeout(async () => {
+    await prepareOwnerDashboard();
+    await prepareModerationDashboard();
+    await prepareReportsDashboard();
+    prepareEmailChangeInterface();
+  }, 300);
 });
 
+prepareOwnerDashboard();
+prepareModerationDashboard();
+prepareReportsDashboard();
+prepareEmailChangeInterface();
