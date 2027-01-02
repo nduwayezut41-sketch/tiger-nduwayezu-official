@@ -407,14 +407,16 @@ function displayProducts(products) {
 
         if (!auth?.user) {
 
+
 /* 9. DISPLAY PRODUCTS + REPORT BUTTON + MARK AS SOLD */
+
 function displayProducts(products) {
   const grid = el("productGrid");
   if (!grid) return;
 
   grid.replaceChildren();
 
-  if (!products.length) {
+  if (!products || products.length === 0) {
     grid.textContent = "Aucune annonce publiée pour le moment.";
     return;
   }
@@ -426,28 +428,33 @@ function displayProducts(products) {
     if (product.image_urls?.length) {
       const image = document.createElement("img");
       image.src = product.image_urls[0];
-      image.alt = product.name;
+      image.alt = product.name || "Produit";
       image.loading = "lazy";
       card.appendChild(image);
     }
 
     const title = document.createElement("h3");
-    title.textContent = product.name;
+    title.textContent = product.name || "";
 
     const description = document.createElement("p");
     description.textContent = product.description || "";
 
     const price = document.createElement("p");
     price.className = "price";
-    price.textContent = `${product.price} ${product.currency || ""}`;
+    price.textContent =
+      `${product.price} ${product.currency || ""}`;
 
     const location = document.createElement("p");
     location.textContent = product.location || "";
 
     card.append(title, description, price, location);
 
-    /* SELLER: MARK PRODUCT AS SOLD */
-    if (product.seller_id === currentUserId) {
+    /* VENDEUR : MARQUER COMME VENDU */
+
+    if (
+      currentUserId &&
+      product.seller_id === currentUserId
+    ) {
       const soldButton = document.createElement("button");
       soldButton.type = "button";
       soldButton.textContent = "Marquer comme vendu";
@@ -482,7 +489,8 @@ function displayProducts(products) {
       card.appendChild(soldButton);
     }
 
-    /* REPORT BUTTON FOR OTHER USERS */
+    /* AUTRES UTILISATEURS : SIGNALER UNE ANNONCE */
+
     if (product.seller_id !== currentUserId) {
       const reportButton = document.createElement("button");
       reportButton.type = "button";
@@ -490,9 +498,10 @@ function displayProducts(products) {
       reportButton.style.marginTop = "10px";
 
       reportButton.addEventListener("click", async () => {
-        const { data: auth } = await db.auth.getUser();
+        const { data: auth, error: authError } =
+          await db.auth.getUser();
 
-        if (!auth?.user) {
+        if (authError || !auth?.user) {
           alert("Connectez-vous pour signaler cette annonce.");
           return;
         }
