@@ -565,9 +565,6 @@ function displayProducts(products) {
       card.appendChild(reportButton);
     }
 
-    grid.appendChild(card);
-  });
-}
 
 /* 10. PRODUCT SEARCH */
 el("productSearch")?.addEventListener("input", event => {
