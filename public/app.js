@@ -1637,3 +1637,357 @@ db.auth.onAuthStateChange(() => {
 
 prepareSellerDashboard();
 
+/* 25. TIGER CUSTOMER SUPPORT CENTER */
+
+async function prepareTigerSupportCenter() {
+  const parent = el("userPanel");
+  if (!parent) return;
+
+  const { data: auth } = await db.auth.getUser();
+  if (!auth?.user) return;
+
+  let panel = el("tigerSupportCenter");
+
+  if (!panel) {
+    panel = document.createElement("section");
+    panel.id = "tigerSupportCenter";
+    panel.style.cssText =
+      "margin-top:25px;padding:18px;background:#151515;border:1px solid #d6ad45;border-radius:12px;";
+    parent.appendChild(panel);
+  }
+
+  panel.replaceChildren();
+
+  const heading = document.createElement("h3");
+  heading.textContent = "Centre d'assistance";
+
+  const description = document.createElement("p");
+  description.textContent =
+    "Besoin d'aide ? Envoyez-nous votre demande.";
+
+  const subject = document.createElement("input");
+  subject.placeholder = "Sujet de votre demande";
+  subject.style.cssText = "display:block;width:100%;margin:10px 0;padding:10px;";
+
+  const category = document.createElement("select");
+  category.style.cssText = "display:block;width:100%;margin:10px 0;padding:10px;";
+
+  [
+    ["general", "Question générale"],
+    ["account", "Mon compte"],
+    ["payment", "Paiement"],
+    ["product", "Produit ou annonce"],
+    ["security", "Sécurité"],
+    ["other", "Autre"]
+  ].forEach(([value, label]) => {
+    const option = document.createElement("option");
+    option.value = value;
+    option.textContent = label;
+    category.appendChild(option);
+  });
+
+  const message = document.createElement("textarea");
+  message.placeholder = "Décrivez votre problème...";
+  message.rows = 4;
+  message.style.cssText = "display:block;width:100%;margin:10px 0;padding:10px;";
+
+  const send = document.createElement("button");
+  send.type = "button";
+  send.textContent = "Envoyer ma demande";
+
+  const notice = document.createElement("p");
+
+  const ticketsHeading = document.createElement("h4");
+  ticketsHeading.textContent = "Mes demandes d'assistance";
+
+  const ticketList = document.createElement("div");
+
+  panel.append(
+    heading,
+    description,
+    subject,
+    category,
+    message,
+    send,
+    notice,
+    ticketsHeading,
+    ticketList
+  );
+
+  async function loadMyTickets() {
+    ticketList.textContent = "Chargement...";
+
+    const { data, error } = await db.rpc(
+      "tiger_list_my_support_tickets"
+    );
+
+    if (error) {
+      ticketList.textContent = "Erreur : " + error.message;
+      return;
+    }
+
+    ticketList.replaceChildren();
+
+    if (!data || data.length === 0) {
+      ticketList.textContent = "Aucune demande pour le moment.";
+      return;
+    }
+
+    data.forEach(ticket => {
+      const card = document.createElement("article");
+      card.style.cssText =
+        "padding:12px;margin-top:12px;border:1px solid #555;border-radius:8px;";
+
+      const title = document.createElement("h4");
+      title.textContent = ticket.subject;
+
+      const status = document.createElement("p");
+      status.textContent =
+        "Statut : " + ticket.status;
+
+      const lastMessage = document.createElement("p");
+      lastMessage.textContent =
+        "Dernier message : " + (ticket.last_message || "");
+
+      const reply = document.createElement("button");
+      reply.type = "button";
+      reply.textContent = "Répondre";
+
+      reply.addEventListener("click", async () => {
+        const answer = prompt("Votre réponse :");
+        if (!answer || !answer.trim()) return;
+
+        const { error } = await db.rpc(
+          "tiger_support_reply",
+          {
+            p_ticket_id: ticket.ticket_id,
+            p_message: answer.trim()
+          }
+        );
+
+        if (error) {
+          alert("Erreur : " + error.message);
+        } else {
+          alert("Réponse envoyée.");
+          await loadMyTickets();
+        }
+      });
+
+      card.append(title, status, lastMessage, reply);
+      ticketList.appendChild(card);
+    });
+  }
+
+  send.addEventListener("click", async () => {
+    if (subject.value.trim().length < 3) {
+      notice.textContent = "Veuillez saisir un sujet valide.";
+      return;
+    }
+
+    if (message.value.trim().length < 5) {
+      notice.textContent = "Veuillez décrire votre demande.";
+      return;
+    }
+
+    send.disabled = true;
+    notice.textContent = "Envoi en cours...";
+
+    const { error } = await db.rpc(
+      "tiger_create_support_ticket",
+      {
+        p_subject: subject.value.trim(),
+        p_message: message.value.trim(),
+        p_category: category.value
+      }
+    );
+
+    send.disabled = false;
+
+    if (error) {
+      notice.textContent = "Erreur : " + error.message;
+      return;
+    }
+
+    notice.textContent = "Votre demande a été envoyée.";
+    subject.value = "";
+    message.value = "";
+
+    await loadMyTickets();
+  });
+
+  await loadMyTickets();
+}
+
+/* 26. TIGER ADMIN SUPPORT DASHBOARD */
+
+async function prepareTigerAdminSupport() {
+  const parent = el("administration");
+  if (!parent) return;
+
+  const { data: auth } = await db.auth.getUser();
+  if (!auth?.user) return;
+
+  const { data: profile } = await db
+    .from("profiles")
+    .select("role")
+    .eq("id", auth.user.id)
+    .maybeSingle();
+
+  if (
+    !profile ||
+    !["owner", "admin", "moderator"].includes(profile.role)
+  ) return;
+
+  let panel = el("tigerAdminSupport");
+
+  if (!panel) {
+    panel = document.createElement("section");
+    panel.id = "tigerAdminSupport";
+    panel.style.cssText =
+      "margin-top:25px;padding:18px;background:#151515;border:1px solid #d6ad45;border-radius:12px;";
+    parent.appendChild(panel);
+  }
+
+  panel.replaceChildren();
+
+  const heading = document.createElement("h3");
+  heading.textContent = "Gestion du service client";
+
+  const refresh = document.createElement("button");
+  refresh.type = "button";
+  refresh.textContent = "Actualiser les demandes";
+
+  const notice = document.createElement("p");
+  const list = document.createElement("div");
+
+  panel.append(heading, refresh, notice, list);
+
+  async function loadTickets() {
+    list.textContent = "Chargement des demandes...";
+
+    const { data, error } = await db.rpc(
+      "tiger_admin_list_support_tickets"
+    );
+
+    if (error) {
+      list.textContent = "Erreur : " + error.message;
+      return;
+    }
+
+    list.replaceChildren();
+
+    if (!data || data.length === 0) {
+      list.textContent = "Aucune demande reçue.";
+      return;
+    }
+
+    data.forEach(ticket => {
+      const card = document.createElement("article");
+      card.style.cssText =
+        "padding:12px;margin-top:12px;border:1px solid #555;border-radius:8px;";
+
+      const title = document.createElement("h4");
+      title.textContent = ticket.subject;
+
+      const customer = document.createElement("p");
+      customer.textContent =
+        "Client : " + ticket.customer_name;
+
+      const category = document.createElement("p");
+      category.textContent =
+        "Catégorie : " + ticket.category;
+
+      const status = document.createElement("p");
+      status.textContent =
+        "Statut : " + ticket.status;
+
+      const lastMessage = document.createElement("p");
+      lastMessage.textContent =
+        "Dernier message : " + (ticket.last_message || "");
+
+      const reply = document.createElement("button");
+      reply.type = "button";
+      reply.textContent = "Répondre au client";
+
+      reply.addEventListener("click", async () => {
+        const answer = prompt("Votre réponse au client :");
+        if (!answer || !answer.trim()) return;
+
+        const { error } = await db.rpc(
+          "tiger_support_reply",
+          {
+            p_ticket_id: ticket.ticket_id,
+            p_message: answer.trim()
+          }
+        );
+
+        if (error) {
+          alert("Erreur : " + error.message);
+        } else {
+          alert("Réponse envoyée au client.");
+          await loadTickets();
+        }
+      });
+
+      const statusButtons = [
+        ["En attente", "pending"],
+        ["En cours", "in_progress"],
+        ["Résolu", "resolved"]
+      ];
+
+      const actions = document.createElement("div");
+      actions.style.cssText = "display:flex;gap:8px;flex-wrap:wrap;margin-top:10px;";
+
+      statusButtons.forEach(([label, value]) => {
+        const button = document.createElement("button");
+        button.type = "button";
+        button.textContent = label;
+
+        button.addEventListener("click", async () => {
+          const { error } = await db.rpc(
+            "tiger_update_support_status",
+            {
+              p_ticket_id: ticket.ticket_id,
+              p_new_status: value
+            }
+          );
+
+          if (error) {
+            alert("Erreur : " + error.message);
+          } else {
+            await loadTickets();
+          }
+        });
+
+        actions.appendChild(button);
+      });
+
+      card.append(
+        title,
+        customer,
+        category,
+        status,
+        lastMessage,
+        reply,
+        actions
+      );
+
+      list.appendChild(card);
+    });
+  }
+
+  refresh.addEventListener("click", loadTickets);
+  await loadTickets();
+}
+
+/* 27. INITIALIZE TIGER SUPPORT */
+
+db.auth.onAuthStateChange(() => {
+  setTimeout(() => {
+    prepareTigerSupportCenter();
+    prepareTigerAdminSupport();
+  }, 800);
+});
+
+prepareTigerSupportCenter();
+prepareTigerAdminSupport();
