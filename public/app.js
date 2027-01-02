@@ -662,15 +662,15 @@ async function loadConversations() {
   if (!list) return;
 
   const { data: auth, error: authError } = await db.auth.getUser();
+
   if (authError || !auth.user) return;
 
   currentUserId = auth.user.id;
   list.textContent = "Chargement des conversations...";
 
-  const { data: memberships, error } = await db
-    .from("conversation_members")
-    .select("conversation_id")
-    .eq("user_id", currentUserId);
+  const { data, error } = await db.rpc(
+    "tiger_list_my_conversations"
+  );
 
   if (error) {
     list.textContent = "Erreur : " + error.message;
@@ -679,40 +679,52 @@ async function loadConversations() {
 
   list.replaceChildren();
 
-  if (!memberships || memberships.length === 0) {
+  if (!data || data.length === 0) {
     list.textContent = "Aucune conversation pour le moment.";
     return;
   }
 
-  for (const membership of memberships) {
-    const conversationId = membership.conversation_id;
+  data.forEach(conversation => {
+    const card = document.createElement("div");
+    card.style.padding = "12px";
+    card.style.marginBottom = "10px";
+    card.style.border = "1px solid #d6ad45";
+    card.style.borderRadius = "8px";
+    card.style.background = "#171717";
+
+    const name = document.createElement("strong");
+    name.textContent = conversation.other_user_name || "Membre";
+
+    const preview = document.createElement("p");
+    preview.textContent =
+      conversation.last_message || "Aucun message pour le moment.";
+
+    const date = document.createElement("small");
+    date.textContent = conversation.last_message_at
+      ? new Date(conversation.last_message_at).toLocaleString()
+      : "";
 
     const button = document.createElement("button");
     button.type = "button";
-    button.textContent = "Conversation " + conversationId.substring(0, 8);
-    button.style.display = "block";
-    button.style.width = "100%";
-    button.style.marginBottom = "8px";
-    button.style.padding = "12px";
-    button.style.background = "#171717";
-    button.style.color = "#d6ad45";
-    button.style.border = "1px solid #d6ad45";
-    button.style.borderRadius = "8px";
+    button.textContent = "Ouvrir la conversation";
 
     button.addEventListener("click", async () => {
-      await selectConversation(conversationId);
+      await selectConversation(conversation.conversation_id);
     });
 
-    list.appendChild(button);
-  }
+    card.append(name, preview, date, button);
+    list.appendChild(card);
+  });
 
   if (
     activeConversation &&
-    memberships.some(item => item.conversation_id === activeConversation)
+    data.some(item =>
+      item.conversation_id === activeConversation
+    )
   ) {
     await loadMessages();
-  } else if (!activeConversation && memberships.length === 1) {
-    await selectConversation(memberships[0].conversation_id);
+  } else if (!activeConversation && data.length === 1) {
+    await selectConversation(data[0].conversation_id);
   }
 }
 
