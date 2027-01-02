@@ -511,7 +511,7 @@ el("productForm")?.addEventListener("submit", async event => {
     contact_phone: el("productPhone").value.trim(),
     description: el("productDescription").value.trim(),
     image_urls: image ? [image] : [],
-    status: "published"
+    status: "pending"
   };
 
   const { error } = await db.from("products").insert(product);
