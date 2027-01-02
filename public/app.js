@@ -1990,4 +1990,222 @@ db.auth.onAuthStateChange(() => {
 });
 
 prepareTigerSupportCenter();
-prepareTigerAdminSupport();
+/* 28. TIGER MARKETPLACE ORDERS */
+
+async function prepareTigerOrders() {
+  const parent = el("userPanel");
+  if (!parent) return;
+
+  const { data: auth } = await db.auth.getUser();
+  if (!auth?.user) return;
+
+  let panel = el("tigerOrdersPanel");
+
+  if (!panel) {
+    panel = document.createElement("section");
+    panel.id = "tigerOrdersPanel";
+    panel.style.cssText =
+      "margin-top:25px;padding:18px;background:#151515;border:1px solid #d6ad45;border-radius:12px;";
+    parent.appendChild(panel);
+  }
+
+  panel.replaceChildren();
+
+  const heading = document.createElement("h3");
+  heading.textContent = "Mes commandes";
+
+  const refresh = document.createElement("button");
+  refresh.type = "button";
+  refresh.textContent = "Actualiser mes commandes";
+
+  const notice = document.createElement("p");
+  const list = document.createElement("div");
+
+  panel.append(heading, refresh, notice, list);
+
+  async function loadOrders() {
+    list.textContent = "Chargement des commandes...";
+
+    const { data, error } = await db.rpc("tiger_list_my_orders");
+
+    if (error) {
+      list.textContent = "Erreur : " + error.message;
+      return;
+    }
+
+    list.replaceChildren();
+
+    if (!data || data.length === 0) {
+      list.textContent = "Aucune commande pour le moment.";
+      return;
+    }
+
+    const labels = {
+      pending: "En attente",
+      accepted: "Acceptée par le vendeur",
+      completed: "Réception confirmée",
+      cancelled: "Annulée"
+    };
+
+    data.forEach(order => {
+      const card = document.createElement("article");
+      card.style.cssText =
+        "padding:12px;margin-top:12px;border:1px solid #555;border-radius:8px;";
+
+      const name = document.createElement("h4");
+      name.textContent = order.product_name || "Produit";
+
+      const person = document.createElement("p");
+      const isSeller = order.seller_id === auth.user.id;
+
+      person.textContent = isSeller
+        ? "Acheteur : " + order.buyer_name
+        : "Vendeur : " + order.seller_name;
+
+      const statusText = document.createElement("p");
+      statusText.textContent =
+        "Statut : " + (labels[order.status] || order.status);
+
+      card.append(name, person, statusText);
+
+      if (isSeller && order.status === "pending") {
+        const accept = document.createElement("button");
+        accept.textContent = "Accepter la commande";
+
+        accept.addEventListener("click", async () => {
+          accept.disabled = true;
+
+          const { error } = await db.rpc(
+            "tiger_seller_update_order",
+            {
+              p_order_id: order.order_id,
+              p_new_status: "accepted"
+            }
+          );
+
+          if (error) {
+            alert("Erreur : " + error.message);
+            accept.disabled = false;
+            return;
+          }
+
+          alert("Commande acceptée.");
+          await loadOrders();
+        });
+
+        const cancel = document.createElement("button");
+        cancel.textContent = "Refuser la commande";
+
+        cancel.addEventListener("click", async () => {
+          if (!confirm("Voulez-vous refuser cette commande ?")) return;
+
+          const { error } = await db.rpc(
+            "tiger_seller_update_order",
+            {
+              p_order_id: order.order_id,
+              p_new_status: "cancelled"
+            }
+          );
+
+          if (error) {
+            alert("Erreur : " + error.message);
+            return;
+          }
+
+          await loadOrders();
+        });
+
+        card.append(accept, cancel);
+      }
+
+      if (!isSeller && order.status === "accepted") {
+        const confirmButton = document.createElement("button");
+        confirmButton.textContent = "Confirmer la réception";
+
+        confirmButton.addEventListener("click", async () => {
+          if (!confirm("Avez-vous réellement reçu le produit ?")) return;
+
+          const { error } = await db.rpc(
+            "tiger_buyer_confirm_order",
+            { p_order_id: order.order_id }
+          );
+
+          if (error) {
+            alert("Erreur : " + error.message);
+            return;
+          }
+
+          alert("Réception confirmée.");
+          await loadOrders();
+        });
+
+        card.appendChild(confirmButton);
+      }
+
+      list.appendChild(card);
+    });
+  }
+
+  refresh.addEventListener("click", loadOrders);
+  await loadOrders();
+}
+
+/* 29. ADD ORDER BUTTONS TO MARKETPLACE */
+
+const tigerOriginalDisplayProducts = displayProducts;
+
+displayProducts = function(products) {
+  tigerOriginalDisplayProducts(products);
+
+  const grid = el("productGrid");
+  if (!grid || !currentUserId) return;
+
+  Array.from(grid.children).forEach((card, index) => {
+    const product = products[index];
+
+    if (
+      !product ||
+      product.seller_id === currentUserId ||
+      product.status !== "published"
+    ) return;
+
+    const button = document.createElement("button");
+    button.type = "button";
+    button.textContent = "Commander ce produit";
+
+    button.addEventListener("click", async () => {
+      if (!confirm("Voulez-vous vraiment demander ce produit ?")) return;
+
+      button.disabled = true;
+      button.textContent = "Envoi en cours...";
+
+      const { error } = await db.rpc(
+        "tiger_request_product_order",
+        { p_product_id: product.id }
+      );
+
+      if (error) {
+        alert("Erreur : " + error.message);
+        button.disabled = false;
+        button.textContent = "Commander ce produit";
+        return;
+      }
+
+      alert("Votre demande de commande a été envoyée.");
+      await prepareTigerOrders();
+    });
+
+    card.appendChild(button);
+  });
+};
+
+/* 30. INITIALIZE ORDERS */
+
+db.auth.onAuthStateChange(() => {
+  setTimeout(() => {
+    prepareTigerOrders();
+  }, 1000);
+});
+
+prepareTigerOrders();
+
